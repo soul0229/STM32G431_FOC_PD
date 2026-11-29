@@ -147,7 +147,7 @@ static const RsLPF_t RsLPFcDefaultCfg =
 {
 	.init 			= LPF_Init,
 	.fliter			= LPF_Fliter_Update,
-	.cutOffFreq 	= 100,
+	.cutOffFreq 	= 1000,
 	.sampFreq 		= 20000
 };
 

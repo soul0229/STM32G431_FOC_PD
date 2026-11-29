@@ -97,21 +97,21 @@ static void FocProcess(void *this)
     }
 
 
-    // pFOC->ia = pRsSamp->currect[RESISTOR_U];
-    // pFOC->ib = pRsSamp->currect[RESISTOR_V];
-    // pFOC->ic = pRsSamp->currect[RESISTOR_W];
+    pFOC->ia = pRsSamp->currect[RESISTOR_U];
+    pFOC->ib = pRsSamp->currect[RESISTOR_V];
+    pFOC->ic = pRsSamp->currect[RESISTOR_W];
 
-    // pFOC->ClarkeTransform(pFOC);
-    // pFOC->ParkTransform(pFOC);
+    pFOC->ClarkeTransform(pFOC);
+    pFOC->ParkTransform(pFOC);
 
-    // pFOC->id = pFOC->id * pRsSamp->toAmpere;
-    // pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
+    pFOC->id = pFOC->id * pRsSamp->toAmpere;
+    pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
 
-    // PID_Calc(&pFOC->idPID, pFOC->tar_id, pFOC->id);
-    // PID_Calc(&pFOC->iqPID, pFOC->tar_iq, pFOC->iq);
+    PID_Calc(&pFOC->idPID, pFOC->tar_id, pFOC->id);
+    PID_Calc(&pFOC->iqPID, pFOC->tar_iq, pFOC->iq);
 
-    pFOC->idPID.out = 0.0f;
-    pFOC->iqPID.out = 0.5f;
+    // pFOC->idPID.out = 0.0f;
+    // pFOC->iqPID.out = 1.5f;
 
     pFOC->ParkAntiTransform(pFOC);
     
@@ -136,17 +136,17 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb)
     memset(&pFOC->iqPID, 0x00, sizeof(pFOC->iqPID));
 
     pFOC->rNum = 3;
-    pFOC->idPID.kp = 5.000f;
-    pFOC->idPID.ki = 0.0001f;
-    pFOC->idPID.kd = 0.0001f;
+    pFOC->idPID.kp = 0.000f;
+    pFOC->idPID.ki = 0.0000f;
+    pFOC->idPID.kd = 0.0000f;
     pFOC->idPID.outMax = 3.0f;
 
-    pFOC->iqPID.kp = 20.0f;
-    pFOC->iqPID.ki = 1.0f;
-    pFOC->iqPID.kd = 1.0f;
+    pFOC->iqPID.kp = 4.8f;
+    pFOC->iqPID.ki = 1.5f;
+    pFOC->iqPID.kd = 0.00f;
     pFOC->iqPID.outMax = 3.0f;
 
-    pFOC->tar_iq = 0.3f;
+    pFOC->tar_iq = 1.0f;
 
 
     if(pFOC->sin_cos_65536 == NULL)
