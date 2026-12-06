@@ -12,7 +12,9 @@ set(FOC_SOURCES
     Src/Sensor.c
     Src/SinCosTab.c
     Src/Svpwm.c
+    Src/pid.c
     Sensor/ThreePhaseHall.c
+    Sensor/MT6701.c
 )
 
 add_library(FOC STATIC ${FOC_SOURCES})

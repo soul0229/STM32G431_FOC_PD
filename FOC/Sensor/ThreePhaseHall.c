@@ -89,7 +89,7 @@ static void three_phase_hall_update(void *this, void *priv, uint16_t speed)
 	// data->inc_value = (data->inc_value + speed) / 2;
 }
 
-const Sensor_t sensor = 
+const Sensor_t sensor_three_hall = 
 {
 	.init		= three_phase_hall_init,
 	.update		= three_phase_hall_update,

@@ -37,7 +37,7 @@ typedef struct
 typedef struct
 {
     PWM_t *pPWM;
-    void (*init)(void *this);
+    bool (*init)(void *this);
     void (*sectorJudgment)(void *this);
     void (*vectorTime)(void *this);
     void (*generate)(void *this);

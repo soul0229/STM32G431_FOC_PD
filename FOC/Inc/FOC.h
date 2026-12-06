@@ -6,19 +6,7 @@
 #include "Svpwm.h"
 #include "Sensor.h"
 #include "RsSamp.h"
-
-
-typedef struct
-{
-    float kp;
-    float ki;
-    float kd;
-
-    float kb;
-    float iSum;
-    float out;
-    float outMax;
-} PID_t;
+#include "pid.h"
 
 typedef enum
 {
@@ -46,17 +34,13 @@ typedef struct
     float       iq;
     float       id;
 
-    float       tar_iq;
-    float       tar_id;
-    
     uint16_t    radian;        // 弧度
 
-    PID_t       idPID;
-    PID_t       iqPID;
 
     Svpwm_t     *pSvpwm;
     RsSamp_t    *pRsSamp;
     Sensor_t    *pSensor;
+    PidCtrl_t   *pPidCtrl;
 
     void        (*sin_cos_65536)(uint16_t angle, float *sine, float *cosine);
     void        (*Enable)(void *this);

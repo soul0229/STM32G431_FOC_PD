@@ -21,4 +21,6 @@ typedef struct
 	uint16_t 	state_value[0][DIR_MAX][MAX_SECTOR];
 } HallData_t;
 
+extern const Sensor_t sensor_three_hall;
+
 #endif

@@ -1,24 +1,5 @@
 #include "FocCommon.h"
 
-static void PID_Calc(PID_t *pid, float target, float present)
-{
-    float temp;
-    if (pid == NULL) {
-        return;
-    }
-
-    float bias = target - present;
-    pid->out = temp = pid->kp * bias + pid->iSum * pid->kd;
-
-    if (pid->out > pid->outMax) {
-        pid->out = pid->outMax;
-    } else if (pid->out < -pid->outMax) {
-        pid->out = -pid->outMax;
-    }
-
-    pid->iSum = pid->kb *(pid->out - temp) + pid->ki * bias;
-}
-
 static void ClarkeTransform(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
@@ -38,27 +19,34 @@ static void ParkTransform(void *this)
 static void ParkAntiTransform(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
-    Svpwm_t *pSvpwm = pFOC->pSvpwm;
+    Svpwm_t *pSvpwm     = pFOC->pSvpwm;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
+    pid_t *pPid         = pPidCtrl->pid;
+
     float sine, cosine;
     pFOC->sin_cos_65536(pFOC->radian, &sine, &cosine);
 
-    float modulus = pFOC->iqPID.out * pFOC->iqPID.out + pFOC->idPID.out * pFOC->idPID.out;
+    float modulus = pPid[PID_TYPE_ID].out * pPid[PID_TYPE_ID].out + pPid[PID_TYPE_IQ].out * pPid[PID_TYPE_IQ].out;
     if (modulus > pSvpwm->modulus_max) {
         float scale = pSvpwm->modulus_max / modulus;
-        pFOC->idPID.out *= scale;
-        pFOC->iqPID.out *= scale;
+        pPid[PID_TYPE_ID].out *= scale;
+        pPid[PID_TYPE_IQ].out *= scale;
     }
 
-    pSvpwm->u_alpha = pFOC->idPID.out * cosine - pFOC->iqPID.out * sine;
-    pSvpwm->u_beta  = pFOC->idPID.out * sine + pFOC->iqPID.out * cosine;
+    pSvpwm->u_alpha = pPid[PID_TYPE_ID].out * cosine - pPid[PID_TYPE_IQ].out * sine;
+    pSvpwm->u_beta  = pPid[PID_TYPE_ID].out * sine + pPid[PID_TYPE_IQ].out * cosine;
 }
 
 static void MotorEnable(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
     PWM_t *pPWM =  pFOC->pSvpwm->pPWM;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
 
     pFOC->isEnable = pFOC->isEnable?false:true;
+    if (pFOC->isEnable) {
+        pPidCtrl->reset(pPidCtrl);
+    }
     pPWM->enable(pPWM->priv, pFOC->isEnable);
 }
 
@@ -78,6 +66,7 @@ static void FocProcess(void *this)
     Svpwm_t *pSvpwm     = pFOC->pSvpwm;
     RsSamp_t *pRsSamp   = pFOC->pRsSamp;
     Sensor_t *pSensor   = pFOC->pSensor;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
 
     if(pRsSamp)
     {
@@ -97,21 +86,24 @@ static void FocProcess(void *this)
     }
 
 
-    pFOC->ia = pRsSamp->currect[RESISTOR_U];
-    pFOC->ib = pRsSamp->currect[RESISTOR_V];
-    pFOC->ic = pRsSamp->currect[RESISTOR_W];
+    // pFOC->ia = pRsSamp->currect[RESISTOR_U];
+    // pFOC->ib = pRsSamp->currect[RESISTOR_V];
+    // pFOC->ic = pRsSamp->currect[RESISTOR_W];
 
-    pFOC->ClarkeTransform(pFOC);
-    pFOC->ParkTransform(pFOC);
+    // pFOC->ClarkeTransform(pFOC);
+    // pFOC->ParkTransform(pFOC);
 
-    pFOC->id = pFOC->id * pRsSamp->toAmpere;
-    pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
+    // pFOC->id = pFOC->id * pRsSamp->toAmpere;
+    // pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
 
-    PID_Calc(&pFOC->idPID, pFOC->tar_id, pFOC->id);
-    PID_Calc(&pFOC->iqPID, pFOC->tar_iq, pFOC->iq);
+    // PID_Calc(&pFOC->idPID, pFOC->tar_id, pFOC->id);
+    // PID_Calc(&pFOC->iqPID, pFOC->tar_iq, pFOC->iq);
+    pPidCtrl->calc(pPidCtrl, PID_TYPE_ID, pFOC->id);
+    pPidCtrl->calc(pPidCtrl, PID_TYPE_IQ, pFOC->iq);
 
-    // pFOC->idPID.out = 0.0f;
-    // pFOC->iqPID.out = 1.5f;
+
+    pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
+    pPidCtrl->pid[PID_TYPE_IQ].out = 0.2f;
 
     pFOC->ParkAntiTransform(pFOC);
     
@@ -132,22 +124,7 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb)
         return false;
     }
 
-    memset(&pFOC->idPID, 0x00, sizeof(pFOC->idPID));
-    memset(&pFOC->iqPID, 0x00, sizeof(pFOC->iqPID));
-
     pFOC->rNum = 3;
-    pFOC->idPID.kp = 0.000f;
-    pFOC->idPID.ki = 0.0000f;
-    pFOC->idPID.kd = 0.0000f;
-    pFOC->idPID.outMax = 3.0f;
-
-    pFOC->iqPID.kp = 4.8f;
-    pFOC->iqPID.ki = 1.5f;
-    pFOC->iqPID.kd = 0.00f;
-    pFOC->iqPID.outMax = 3.0f;
-
-    pFOC->tar_iq = 1.0f;
-
 
     if(pFOC->sin_cos_65536 == NULL)
     {
@@ -156,17 +133,34 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb)
 
     if(pFOC->pSvpwm != NULL)
     {
-        pFOC->pSvpwm->init(pFOC->pSvpwm);
+        if(!pFOC->pSvpwm->init(pFOC->pSvpwm))
+        {
+            return false;
+        }
     }
 
     if(pFOC->pRsSamp != NULL)
     {
-        pFOC->pRsSamp->init(pFOC->pRsSamp);
+        if(!pFOC->pRsSamp->init(pFOC->pRsSamp))
+        {
+            return false;
+        }
     }
 
     if(pFOC->pSensor != NULL)
     {
-        pFOC->pSensor->init(pFOC->pSensor);
+        if(!pFOC->pSensor->init(pFOC->pSensor))
+        {
+            return false;
+        }
+    }
+
+    if(pFOC->pPidCtrl != NULL)
+    {
+        if(!pFOC->pPidCtrl->init(pFOC->pPidCtrl))
+        {
+            return false;
+        }
     }
 
     pFOC->Enable            = MotorEnable;

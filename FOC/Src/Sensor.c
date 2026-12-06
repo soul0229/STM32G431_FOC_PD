@@ -30,14 +30,16 @@ bool Sensor_unregister(FOC_t *pFOC)
 		return false;
 	}
 
-	if(pFOC->pSensor->priv_data)
-	{
-		free(pFOC->pSensor->priv_data);
-	}
-
 	if(pFOC->pSensor)
 	{
+		Sensor_t *pSensor = pFOC->pSensor;
+		if(pSensor->priv_data)
+		{
+			free(pSensor->priv_data);
+			pSensor->priv_data = NULL;
+		}
 		free(pFOC->pSensor);
+		pFOC->pSensor = NULL;
 	}
 	
 	return true; // Sensor unregistered successfully

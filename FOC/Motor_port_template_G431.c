@@ -1,8 +1,10 @@
 #include <stdint.h>
+#include "MT6701.h"
 #include "main.h"
 #include "FocCommon.h"
 #include "Motor_port_template_G431.h"
 #include "ThreePhaseHall.h"
+#include "stm32g4xx_hal_def.h"
 
 extern const Sensor_t sensor;
 
@@ -151,6 +153,87 @@ static const RsLPF_t RsLPFcDefaultCfg =
 	.sampFreq 		= 20000
 };
 
+/* pid */
+typedef struct
+{
+	float 		last_error;
+	float 		prev_error;
+	float 		integral;
+} pid_priv_data_t;
+
+bool PID_init(void *this)
+{
+	PidCtrl_t *pPidCtrl = (PidCtrl_t *)this;
+	pPidCtrl->priv_data = malloc(sizeof(pid_priv_data_t) * PID_TYPE_NUM);
+	if(!pPidCtrl->priv_data)
+	{
+		return false;
+	}
+	memset(pPidCtrl->priv_data, 0x00, sizeof(pid_priv_data_t) * PID_TYPE_NUM);
+	return true;
+}
+
+void PID_reset(void *this)
+{
+	PidCtrl_t *pPidCtrl = (PidCtrl_t *)this;
+	pid_t *pPid = pPidCtrl->pid;
+	for(int i = 0; i < PID_TYPE_NUM; i++)
+	{
+		pPid[i].out = 0.0f;
+		pPid[i].target = 0.0f;
+	}
+	memset(pPidCtrl->priv_data, 0x00, sizeof(pid_priv_data_t) * PID_TYPE_NUM);
+}
+
+void PID_tar_set(void *this, PID_type_t type, float target)
+{
+	PidCtrl_t *pPidCtrl = (PidCtrl_t *)this;
+	pPidCtrl->pid[type].target = target;
+}
+
+void PID_calc(void *this, PID_type_t type, float feedback)
+{
+	PidCtrl_t *pPidCtrl = (PidCtrl_t *)this;
+	pid_priv_data_t *pPrivData = &((pid_priv_data_t *)pPidCtrl->priv_data)[type];
+	pid_t *pPid = &pPidCtrl->pid[type];
+
+	float error = pPid->target - feedback;
+	pPrivData->integral += error;
+
+	// Anti-windup
+	if (pPrivData->integral > pPid->integral_limit) {
+		pPrivData->integral = pPid->integral_limit;
+	} else if (pPrivData->integral < -pPid->integral_limit) {
+		pPrivData->integral = -pPid->integral_limit;
+	}
+
+	float derivative = error - pPrivData->last_error;
+
+	pPid->out = pPid->kp * error + pPid->ki * pPrivData->integral + pPid->kd * derivative;
+
+	// Output limit
+	if (pPid->out > pPid->output_limit) {
+		pPid->out = pPid->output_limit;
+	} else if (pPid->out < -pPid->output_limit) {
+		pPid->out = -pPid->output_limit;
+	}
+
+	pPrivData->last_error = error;
+}
+
+const PidCtrl_t pidCtrlDefault = 
+{
+	.init 		= PID_init,
+	.reset 		= PID_reset,
+	.tar_set 	= PID_tar_set,
+	.calc 		= PID_calc,
+	.pid = 
+	{
+		[PID_TYPE_ID] = {.kp = 0.1f, .ki = 0.01f, .kd = 0.001f, .integral_limit = 10.0f, .output_limit = 5.0f},
+		[PID_TYPE_IQ] = {.kp = 0.1f, .ki = 0.01f, .kd = 0.001f, .integral_limit = 10.0f, .output_limit = 5.0f}
+	}
+};
+
 extern UART_HandleTypeDef huart3;
 const FocParam_t default_param = {.header  = 0x55aa,.tail = 0xaa55};
 FocParam_t param_buff[PRINTF_BUF_NUM * PRINTF_SUBBUF_NUM];
@@ -162,14 +245,16 @@ void foc_call_back(void *this)
 	FOC_t *pFOC = this;
 	// // Svpwm_t *pSvpwm     = pFOC->pSvpwm;
     RsSamp_t *pRsSamp   = pFOC->pRsSamp;
+	PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
+	pid_t *pPid         = pPidCtrl->pid;
     // Sensor_t *pSensor   = pFOC->pSensor;
 	// HallData_t 	*data 	= pSensor->priv_data;
 
 	param->adc_value[RESISTOR_U] = pRsSamp->currect[RESISTOR_U];
     param->adc_value[RESISTOR_V] = pRsSamp->currect[RESISTOR_V];
     param->adc_value[RESISTOR_W] = pRsSamp->currect[RESISTOR_W];
-	param->Id_out = pFOC->idPID.out;
-	param->Iq_out = pFOC->iqPID.out;
+	param->Id_out = pPid[PID_TYPE_ID].out;
+	param->Iq_out = pPid[PID_TYPE_IQ].out;
 	param->angle = pFOC->radian;
 
 	// param->Id = pFOC->id;
@@ -190,10 +275,18 @@ void foc_call_back(void *this)
     param = &param_buff[++counter & PRINTF_TOTAL_MASK];
 }
 
+/* sensor */
+/* three hall */
 void sensor_init_cb(void *this)
 {
 	Sensor_t 	*pSensor = (Sensor_t *)this;
 	HAL_TIMEx_HallSensor_Start_IT(pSensor->priv);
+}
+/* bus read sensor */
+void sensor_bus_read(void *this, uint16_t dev_addr, uint16_t mem_addr, uint8_t *data, uint16_t len)
+{
+	Sensor_t 	*pSensor = (Sensor_t *)this;
+	HAL_I2C_Mem_Read(pSensor->priv, dev_addr, mem_addr, I2C_MEMADD_SIZE_8BIT, data, len, 100);
 }
 
 /* init */
@@ -220,7 +313,8 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 	{
 		ADC_t ADC_cfg = adcDefaultCfg;
 		ADC_cfg.priv = adc_priv;
-		if(!RsSamp_register(pFOC, &ADC_cfg, &RsLPFcDefaultCfg))
+		// if(!RsSamp_register(pFOC, &ADC_cfg, &RsLPFcDefaultCfg))
+		if(!RsSamp_register(pFOC, &ADC_cfg, NULL))
 		{
 			goto RsSamp_register_error;
 		}
@@ -228,13 +322,18 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 
 	if(sensor_priv != NULL)
 	{
-		Sensor_t sensor_cfg = sensor;
+		Sensor_t sensor_cfg = sensor_mt6701;
 		sensor_cfg.priv = sensor_priv;
-		sensor_cfg.init_cb = sensor_init_cb;
+		sensor_cfg.bus_read = sensor_bus_read;
 		if(!Sensor_register(pFOC, &sensor_cfg, sensor_priv))
 		{
 			goto Sensor_register_error;
 		}
+	}
+
+	if(!PID_register(pFOC, &pidCtrlDefault))
+	{
+		goto PID_register_error;
 	}
 
 	if(!FOC_init(pFOC, foc_call_back))
@@ -251,6 +350,8 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 
 FOC_init_error:
 	Sensor_unregister(pFOC);
+PID_register_error:
+	PID_unregister(pFOC);
 Sensor_register_error:
 	RsSamp_unregister(pFOC);
 RsSamp_register_error:

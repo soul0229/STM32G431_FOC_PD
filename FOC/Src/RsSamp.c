@@ -1,5 +1,4 @@
 #include "FocCommon.h"
-#include "RsSamp.h"
 
 static bool RsSamp_init(void *this)
 {

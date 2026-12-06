@@ -22,7 +22,6 @@
 #include "dma.h"
 #include "i2c.h"
 #include "tim.h"
-#include "ucpd.h"
 #include "usart.h"
 #include "gpio.h"
 
@@ -30,6 +29,7 @@
 /* USER CODE BEGIN Includes */
 #include "Motor_port_template_G431.h"
 #include <stdint.h>
+// #include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -102,11 +102,10 @@ int main(void)
   MX_TIM8_Init();
   MX_USB_PCD_Init();
   MX_I2C1_Init();
-  MX_UCPD1_Init();
   MX_USART3_UART_Init();
   /* USER CODE BEGIN 2 */
   FOC_motor[0] = motor_init(&htim1, &hadc1, NULL);
-  FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2);
+  FOC_motor[1] = motor_init(&htim8, &hadc2, &hi2c1);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -138,11 +137,8 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_HSI48
-                              |RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI48|RCC_OSCILLATORTYPE_HSE;
   RCC_OscInitStruct.HSEState = RCC_HSE_ON;
-  RCC_OscInitStruct.HSIState = RCC_HSI_ON;
-  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
   RCC_OscInitStruct.HSI48State = RCC_HSI48_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
@@ -218,7 +214,9 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 	}
   else if(GPIO_Pin == KEY2_Pin)
   {
-    FOC_motor[1]->tar_iq += 0.25;
+    float iq = FOC_motor[1]->pPidCtrl->pid[PID_TYPE_IQ].target;
+    FOC_motor[1]->pPidCtrl->tar_set(FOC_motor[1]->pPidCtrl, PID_TYPE_IQ, iq + 0.25f);
+    // FOC_motor[1]->tar_iq += 0.25;
   }
 }
 /* USER CODE END 4 */

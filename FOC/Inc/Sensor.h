@@ -7,6 +7,7 @@ typedef enum
 {
     SENSOR_TYPE_HALL        = 0,
     SENSOR_TYPE_ENCODER,
+    SENSOR_TYPE_MT6701,
     SENSOR_TYPE_MAX
 } SensorType_t;
 
@@ -25,8 +26,12 @@ typedef struct
     uint8_t         polePairs;
     bool            (*init)(void *this);
     void            (*init_cb)(void *this);    
-    void            (*update)(void *this, void *priv, uint16_t);
     bool            (*getAngle)(void *this);
+    union
+    {
+        void        (*update)(void *this, void *priv, uint16_t);
+        void        (*bus_read)(void *this, uint16_t dev_addr, uint16_t mem_addr, uint8_t *data, uint16_t len);
+    };
     uint16_t        *angle;
     void            *priv_data;
 } Sensor_t;

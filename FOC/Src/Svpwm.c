@@ -1,9 +1,8 @@
 #include "FocCommon.h"
-#include "Svpwm.h"
 
 static const uint8_t sector_judg[MAX_SECTOR] = {0, SECTOR_5, SECTOR_3, SECTOR_4, SECTOR_1, SECTOR_6, SECTOR_2, 0};
 
-static void SvpwmInit(void *this)
+static bool SvpwmInit(void *this)
 {
     Svpwm_t *pSvpwm = this;
 	PWM_t *pPWM     = pSvpwm->pPWM;
@@ -16,6 +15,8 @@ static void SvpwmInit(void *this)
     pSvpwm->phasePWM[PHASE_INT] = (pSvpwm->ts + pPWM->cycle) / 2;
 	pPWM->setPWM(pPWM->priv, pSvpwm->phasePWM);
 	pPWM->enable(pPWM->priv, false);
+
+    return true;
 }
 
 static void SvpwmSectorJudgment(void *this)
