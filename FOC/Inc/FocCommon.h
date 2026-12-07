@@ -29,7 +29,7 @@ bool Svpwm_unregister(FOC_t *pFOC);
 bool RsSamp_register(FOC_t *pFOC, const ADC_t *pADC, const RsLPF_t *pLPF);
 bool RsSamp_unregister(FOC_t *pFOC);
 
-bool PID_register(FOC_t *pFOC, PidCtrl_t *pPidCtrl);
+bool PID_register(FOC_t *pFOC, const PidCtrl_t *pPidCtrl);
 bool PID_unregister(FOC_t *pFOC);
 
 bool FOC_init(FOC_t *pFOC, cb_t *cb);

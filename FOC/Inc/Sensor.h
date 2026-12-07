@@ -33,7 +33,15 @@ typedef struct
         void        (*bus_read)(void *this, uint16_t dev_addr, uint16_t mem_addr, uint8_t *data, uint16_t len);
     };
     uint16_t        *angle;
-    void            *priv_data;
+    union
+    {
+        void        *priv_data;
+        struct
+        {
+            uint8_t     dev_addr;
+            uint8_t     mem_addr;
+        };
+    };
 } Sensor_t;
 
 #endif

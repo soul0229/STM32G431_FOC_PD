@@ -150,6 +150,7 @@ bool Svpwm_register(FOC_t *pFOC, const PWM_t *pPWM)
     {
         goto pSvpwm_malloc_fail;
     }
+    memset(pSvpwm, 0, sizeof(Svpwm_t));
 
     pSvpwm->pPWM = (PWM_t*)malloc(sizeof(PWM_t));
     if(pSvpwm->pPWM == NULL)

@@ -28,7 +28,7 @@ typedef struct
     bool (*init)(void *this);
     void (*reset)(void *this);
     void (*tar_set)(void *this, PID_type_t type, float target);
-    float (*calc)(void *this, PID_type_t type, float feedback);
+    void (*calc)(void *this, PID_type_t type, float feedback);
     pid_t pid[PID_TYPE_NUM];
     void *priv_data;
 } PidCtrl_t;

@@ -1,6 +1,6 @@
 #include "FocCommon.h"
 
-bool PID_register(FOC_t *pFOC, PidCtrl_t *pPidCtrl)
+bool PID_register(FOC_t *pFOC, const PidCtrl_t *pPidCtrl)
 {
     if (pFOC == NULL || pPidCtrl == NULL) 
     {

@@ -33,7 +33,7 @@ static bool MT6701_get_angle(void *this)
         return false;
     }
     uint8_t data[2];
-    pSensor->bus_read(pSensor, MT6701_addr << 1, MT6701_data_h, &data[0], 2);
+    pSensor->bus_read(pSensor, pSensor->dev_addr << 1, pSensor->mem_addr, &data[0], 2);
     *pSensor->angle = ((uint16_t)data[0] << 8) | data[1];
 
     return true;
@@ -43,4 +43,6 @@ const Sensor_t sensor_mt6701 =
 {
 	.init		= MT6701_init,
 	.getAngle 	= MT6701_get_angle,
+    .dev_addr   = MT6701_addr,
+    .mem_addr   = MT6701_data_h,
 };
