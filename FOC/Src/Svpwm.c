@@ -1,124 +1,114 @@
 #include "FocCommon.h"
-#include <stdbool.h>
-#include <stdint.h>
-#include <string.h>
 
-extern UART_HandleTypeDef huart1;
+static const uint8_t sector_judg[MAX_SECTOR] = {0, SECTOR_5, SECTOR_3, SECTOR_4, SECTOR_1, SECTOR_6, SECTOR_2, 0};
 
-void SvpwmInit(void *this)
+static bool SvpwmInit(void *this)
 {
     Svpwm_t *pSvpwm = this;
-	PWM_Opt *pPWM = &pSvpwm->PwmOpts;
+	PWM_t *pPWM     = pSvpwm->pPWM;
 
-	pPWM->SetPWM[PHASE_U](pPWM->priv, 0);
-	pPWM->SetPWM[PHASE_V](pPWM->priv, 0);
-	pPWM->SetPWM[PHASE_W](pPWM->priv, 0);
-	pPWM->SetPWM[PHASE_INT](pPWM->priv, 4000);
+    pSvpwm->modulus_max = pPWM->udc * pPWM->udc / 3.0f;
+
+    pSvpwm->ts = pPWM->cycle * 0.95f;
+    pSvpwm->tk = FLOAT_SQRT3 * pSvpwm->ts / pPWM->udc;
+    memset(pSvpwm->phasePWM, 0x00, sizeof(pSvpwm->phasePWM));
+    pSvpwm->phasePWM[PHASE_INT] = (pSvpwm->ts + pPWM->cycle) / 2;
+	pPWM->setPWM(pPWM->priv, pSvpwm->phasePWM);
 	pPWM->enable(pPWM->priv, false);
+
+    return true;
 }
 
 static void SvpwmSectorJudgment(void *this)
 {
     Svpwm_t *pSvpwm = this;
     uint32_t *U = (uint32_t *)&pSvpwm->u1;
-    const uint8_t sector_judg[8] = {0, SECTOR_2, SECTOR_6, SECTOR_1, SECTOR_4, SECTOR_3, SECTOR_5, 0};
+    float u_alpha_sqrt3_2   = pSvpwm->u_alpha * FLOAT_SQRT3_2;
+    float u_beta            = pSvpwm->u_beta;
+    float u_beta_2          = u_beta / 2;
 
-    float u_alpha_sqrt3_2, u_beta, u_beta_2;
+    pSvpwm->u1              = u_beta;
+    pSvpwm->u2              = u_alpha_sqrt3_2 - u_beta_2;
+    pSvpwm->u3              = -u_alpha_sqrt3_2 - u_beta_2;
 
-    u_alpha_sqrt3_2 = pSvpwm->u_alpha * FLOAT_SQRT3_2;
-    u_beta = pSvpwm->u_beta;
-    u_beta_2 = u_beta/2;
-
-    pSvpwm->u1 = u_beta;
-    pSvpwm->u2 = u_alpha_sqrt3_2 - u_beta_2;
-    pSvpwm->u3 = -u_alpha_sqrt3_2 - u_beta_2;
     pSvpwm->sector = sector_judg[(U[0] >> 31) | ((U[1] & 0x80000000) >> 30) | ((U[2] & 0x80000000) >> 29)];
 }
 
 /* sector process */
-static void svpwm_sector_valid_process(Svpwm_t *pSvpwm, uint16_t *t_PWM)
+static void svpwm_sector_valid_process(Svpwm_t *pSvpwm, uint16_t *phasePWM)
 {
+    phasePWM[PHASE_U] = 0;
+    phasePWM[PHASE_V] = 0;
+    phasePWM[PHASE_W] = 0;
 }
 
-static void svpwm_sector_1_process(Svpwm_t *pSvpwm, uint16_t *t_PWM)
+static void svpwm_sector_1_process(Svpwm_t *pSvpwm, uint16_t *phasePWM)
 {
-    int32_t ts = pSvpwm->ts;
-	float udc = pSvpwm->udc;
-    pSvpwm->t4 = FLOAT_SQRT3_2 * ts * pSvpwm->u2 / udc;
-    pSvpwm->t6 = FLOAT_SQRT3_2 * ts * pSvpwm->u1 / udc;
-    pSvpwm->t0 = pSvpwm->t7 = (ts - pSvpwm->t4 - pSvpwm->t6) / 2;
+    pSvpwm->t4 = pSvpwm->u2 * pSvpwm->tk;
+    pSvpwm->t6 = pSvpwm->u1 * pSvpwm->tk;
+    pSvpwm->t0 = pSvpwm->t7 = (pSvpwm->ts - pSvpwm->t4 - pSvpwm->t6) / 2;
 
-    t_PWM[PHASE_U] = pSvpwm->t4 + pSvpwm->t6 + pSvpwm->t7;
-    t_PWM[PHASE_V] = pSvpwm->t6 + pSvpwm->t7;
-    t_PWM[PHASE_W] = pSvpwm->t7;
+    phasePWM[PHASE_U] = pSvpwm->ts - (pSvpwm->t4 + pSvpwm->t6 + pSvpwm->t7);
+    phasePWM[PHASE_V] = pSvpwm->ts - (pSvpwm->t6 + pSvpwm->t7);
+    phasePWM[PHASE_W] = pSvpwm->ts - (pSvpwm->t7);
 }
 
-static void svpwm_sector_2_process(Svpwm_t *pSvpwm, uint16_t *t_PWM)
+static void svpwm_sector_2_process(Svpwm_t *pSvpwm, uint16_t *phasePWM)
 {
-    int32_t ts = pSvpwm->ts;
-	float udc = pSvpwm->udc;
-    pSvpwm->t2 = - FLOAT_SQRT3_2 * ts * pSvpwm->u2 / udc;
-    pSvpwm->t6 = - FLOAT_SQRT3_2 * ts * pSvpwm->u3 / udc;
-    pSvpwm->t0 = pSvpwm->t7 = (ts - pSvpwm->t2 - pSvpwm->t6) / 2;
+    pSvpwm->t2 = - pSvpwm->u2 * pSvpwm->tk;
+    pSvpwm->t6 = - pSvpwm->u3 * pSvpwm->tk;
+    pSvpwm->t0 = pSvpwm->t7 = (pSvpwm->ts - pSvpwm->t2 - pSvpwm->t6) / 2;
 
-    t_PWM[PHASE_U] = pSvpwm->t6 + pSvpwm->t7;
-    t_PWM[PHASE_V] = pSvpwm->t2 + pSvpwm->t6 + pSvpwm->t7;
-    t_PWM[PHASE_W] = pSvpwm->t7;
+    phasePWM[PHASE_U] = pSvpwm->ts - (pSvpwm->t6 + pSvpwm->t7);
+    phasePWM[PHASE_V] = pSvpwm->ts - (pSvpwm->t2 + pSvpwm->t6 + pSvpwm->t7);
+    phasePWM[PHASE_W] = pSvpwm->ts - (pSvpwm->t7);
 }
 
-static void svpwm_sector_3_process(Svpwm_t *pSvpwm, uint16_t *t_PWM)
+static void svpwm_sector_3_process(Svpwm_t *pSvpwm, uint16_t *phasePWM)
 {
-    int32_t ts = pSvpwm->ts;
-	float udc = pSvpwm->udc;
-    pSvpwm->t2 = FLOAT_SQRT3_2 * ts * pSvpwm->u1 / udc;
-    pSvpwm->t3 = FLOAT_SQRT3_2 * ts * pSvpwm->u3 / udc;
-    pSvpwm->t0 = pSvpwm->t7 = (ts - pSvpwm->t2 - pSvpwm->t3) / 2;
+    pSvpwm->t2 = pSvpwm->u1 * pSvpwm->tk;
+    pSvpwm->t3 = pSvpwm->u3 * pSvpwm->tk;
+    pSvpwm->t0 = pSvpwm->t7 = (pSvpwm->ts - pSvpwm->t2 - pSvpwm->t3) / 2;
 
-    t_PWM[PHASE_U] = pSvpwm->t7;
-    t_PWM[PHASE_V] = pSvpwm->t2 + pSvpwm->t3 + pSvpwm->t7;
-    t_PWM[PHASE_W] = pSvpwm->t3 + pSvpwm->t7;
+    phasePWM[PHASE_U] = pSvpwm->ts - (pSvpwm->t7);
+    phasePWM[PHASE_V] = pSvpwm->ts - (pSvpwm->t2 + pSvpwm->t3 + pSvpwm->t7);
+    phasePWM[PHASE_W] = pSvpwm->ts - (pSvpwm->t3 + pSvpwm->t7);
 }
 
-static void svpwm_sector_4_process(Svpwm_t *pSvpwm, uint16_t *t_PWM)
+static void svpwm_sector_4_process(Svpwm_t *pSvpwm, uint16_t *phasePWM)
 {
-    int32_t ts = pSvpwm->ts;
-	float udc = pSvpwm->udc;
-    pSvpwm->t1 = - FLOAT_SQRT3_2 * ts * pSvpwm->u1 / udc;
-    pSvpwm->t3 = - FLOAT_SQRT3_2 * ts * pSvpwm->u2 / udc;
-    pSvpwm->t0 = pSvpwm->t7 = (ts - pSvpwm->t1 - pSvpwm->t3) / 2;
+    pSvpwm->t1 = - pSvpwm->u1 * pSvpwm->tk;
+    pSvpwm->t3 = - pSvpwm->u2 * pSvpwm->tk;
+    pSvpwm->t0 = pSvpwm->t7 = (pSvpwm->ts - pSvpwm->t1 - pSvpwm->t3) / 2;
 
-    t_PWM[PHASE_U] = pSvpwm->t7;
-    t_PWM[PHASE_V] = pSvpwm->t3 + pSvpwm->t7;
-    t_PWM[PHASE_W] = pSvpwm->t1 + pSvpwm->t3 + pSvpwm->t7;
+    phasePWM[PHASE_U] = pSvpwm->ts - (pSvpwm->t7);
+    phasePWM[PHASE_V] = pSvpwm->ts - (pSvpwm->t3 + pSvpwm->t7);
+    phasePWM[PHASE_W] = pSvpwm->ts - (pSvpwm->t1 + pSvpwm->t3 + pSvpwm->t7);
 }
 
-static void svpwm_sector_5_process(Svpwm_t *pSvpwm, uint16_t *t_PWM)
+static void svpwm_sector_5_process(Svpwm_t *pSvpwm, uint16_t *phasePWM)
 {
-    int32_t ts = pSvpwm->ts;
-	float udc = pSvpwm->udc;
-    pSvpwm->t1 = FLOAT_SQRT3_2 * ts * pSvpwm->u3 / udc;
-    pSvpwm->t5 = FLOAT_SQRT3_2 * ts * pSvpwm->u2 / udc;
-    pSvpwm->t0 = pSvpwm->t7 = (ts - pSvpwm->t1 - pSvpwm->t5) / 2;
+    pSvpwm->t1 = pSvpwm->u3 * pSvpwm->tk;
+    pSvpwm->t5 = pSvpwm->u2 * pSvpwm->tk;
+    pSvpwm->t0 = pSvpwm->t7 = (pSvpwm->ts - pSvpwm->t1 - pSvpwm->t5) / 2;
 
-    t_PWM[PHASE_U] = pSvpwm->t5 + pSvpwm->t7;
-    t_PWM[PHASE_V] = pSvpwm->t7;
-    t_PWM[PHASE_W] = pSvpwm->t1 + pSvpwm->t5 + pSvpwm->t7;
+    phasePWM[PHASE_U] = pSvpwm->ts - (pSvpwm->t5 + pSvpwm->t7);
+    phasePWM[PHASE_V] = pSvpwm->ts - (pSvpwm->t7);
+    phasePWM[PHASE_W] = pSvpwm->ts - (pSvpwm->t1 + pSvpwm->t5 + pSvpwm->t7);
 }
 
-static void svpwm_sector_6_process(Svpwm_t *pSvpwm, uint16_t *t_PWM)
+static void svpwm_sector_6_process(Svpwm_t *pSvpwm, uint16_t *phasePWM)
 {
-    int32_t ts = pSvpwm->ts;
-	float udc = pSvpwm->udc;
-    pSvpwm->t4 = - FLOAT_SQRT3_2 * ts * pSvpwm->u3 / udc;
-    pSvpwm->t5 = - FLOAT_SQRT3_2 * ts * pSvpwm->u1 / udc;
-    pSvpwm->t0 = pSvpwm->t7 = (ts - pSvpwm->t4 - pSvpwm->t5) / 2;
+    pSvpwm->t4 = - pSvpwm->u3 * pSvpwm->tk;
+    pSvpwm->t5 = - pSvpwm->u1 * pSvpwm->tk;
+    pSvpwm->t0 = pSvpwm->t7 = (pSvpwm->ts - pSvpwm->t4 - pSvpwm->t5) / 2;
 
-    t_PWM[PHASE_U] = pSvpwm->t4 + pSvpwm->t5 + pSvpwm->t7;
-    t_PWM[PHASE_V] = pSvpwm->t7;
-    t_PWM[PHASE_W] = pSvpwm->t5 + pSvpwm->t7;
+    phasePWM[PHASE_U] = pSvpwm->ts - (pSvpwm->t4 + pSvpwm->t5 + pSvpwm->t7);
+    phasePWM[PHASE_V] = pSvpwm->ts - (pSvpwm->t7);
+    phasePWM[PHASE_W] = pSvpwm->ts - (pSvpwm->t5 + pSvpwm->t7);
 }
 
-void (*const sector_process[MAX_SECTOR])(Svpwm_t *, uint16_t *) = 
+static void (*const sector_process[MAX_SECTOR])(Svpwm_t *, uint16_t *) = 
 {
     [SECTOR_INVALID_0]  = svpwm_sector_valid_process,
     [SECTOR_1]          = svpwm_sector_1_process,
@@ -133,59 +123,58 @@ void (*const sector_process[MAX_SECTOR])(Svpwm_t *, uint16_t *) =
 static void GetVectorDuration(void *this)
 {
     Svpwm_t *pSvpwm = this;
-    uint16_t *t_PWM = param->PWM;
-    sector_process[pSvpwm->sector](pSvpwm, t_PWM);
+    sector_process[pSvpwm->sector](pSvpwm, pSvpwm->phasePWM);
 }
 
 static void SvpwmGenerate(void *this)
 {
     Svpwm_t *pSvpwm = this;
-	uint16_t *t_PWM = param->PWM;
-    pSvpwm->PwmOpts.SetPWM[PHASE_U](pSvpwm->PwmOpts.priv, t_PWM[PHASE_U]);
-    pSvpwm->PwmOpts.SetPWM[PHASE_V](pSvpwm->PwmOpts.priv, t_PWM[PHASE_V]);
-    pSvpwm->PwmOpts.SetPWM[PHASE_W](pSvpwm->PwmOpts.priv, t_PWM[PHASE_W]);
+    PWM_t *pPWM = pSvpwm->pPWM;
+    pPWM->setPWM(pPWM->priv, pSvpwm->phasePWM);
 }
 
-static const Svpwm_t defaultSvpwm = 
+bool Svpwm_register(FOC_t *pFOC, const PWM_t *pPWM)
 {
-    .Init           = SvpwmInit,
-    .SectorJudgment = SvpwmSectorJudgment,
-    .VectorTime     = GetVectorDuration,
-    .Generate       = SvpwmGenerate,
-};
-
-bool Svpwm_register(FOC_t *pFOC, const PWM_Opt *pPWM_opts, void *priv)
-{
-    if(pFOC == NULL || pPWM_opts == NULL || priv == NULL)
+    if(pFOC == NULL || pPWM == NULL)
     {
-        return false;
+        goto pointer_check_fail;
     }
 
-    if(pPWM_opts->enable == NULL)
+    if(pPWM->enable == NULL || pPWM->setPWM == NULL || pPWM->priv == NULL)
     {
-        return false;
+        goto pointer_check_fail;
     }
 
-    if(pPWM_opts->SetPWM[PHASE_U] == NULL || pPWM_opts->SetPWM[PHASE_V] == NULL || \
-        pPWM_opts->SetPWM[PHASE_W] == NULL || pPWM_opts->SetPWM[PHASE_INT] == NULL)
+    Svpwm_t *pSvpwm = (Svpwm_t*)malloc(sizeof(Svpwm_t));
+    if(pSvpwm == NULL)
     {
-        return false;
+        goto pSvpwm_malloc_fail;
     }
+    memset(pSvpwm, 0, sizeof(Svpwm_t));
 
-    pFOC->pSvpwm = (Svpwm_t*)malloc(sizeof(Svpwm_t));
-    if(pFOC->pSvpwm == NULL)
+    pSvpwm->pPWM = (PWM_t*)malloc(sizeof(PWM_t));
+    if(pSvpwm->pPWM == NULL)
     {
-        return false;
+        goto pPWM_malloc_fail;
     }
-    *pFOC->pSvpwm = defaultSvpwm;
-    pFOC->pSvpwm->udc = 5;
-    pFOC->pSvpwm->ts = 4200;
+    *pSvpwm->pPWM           = *pPWM;
 
-    pFOC->pSvpwm->PwmOpts = *pPWM_opts;
-    pFOC->pSvpwm->PwmOpts.priv = priv;
+    pSvpwm->init            = SvpwmInit,
+    pSvpwm->sectorJudgment  = SvpwmSectorJudgment,
+    pSvpwm->vectorTime      = GetVectorDuration,
+    pSvpwm->generate        = SvpwmGenerate,
+
+    pFOC->pSvpwm = pSvpwm;
 
     return true;
-}
+
+pPWM_malloc_fail:
+    free(pSvpwm);
+pSvpwm_malloc_fail:
+pointer_check_fail:
+
+    return false;
+} 
 
 bool Svpwm_unregister(FOC_t *pFOC)
 {
@@ -196,7 +185,14 @@ bool Svpwm_unregister(FOC_t *pFOC)
 
     if(pFOC->pSvpwm)
     {
+        Svpwm_t *pSvpwm = pFOC->pSvpwm;
+        if(pSvpwm->pPWM)
+        {
+            free(pSvpwm->pPWM);
+            pSvpwm->pPWM = NULL;
+        }
         free(pFOC->pSvpwm);
+        pFOC->pSvpwm = NULL;
     }
     return true;
 }

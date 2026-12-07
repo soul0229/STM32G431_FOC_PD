@@ -19,20 +19,17 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "adc.h"
-#include "cordic.h"
 #include "dma.h"
-#include "fmac.h"
+#include "i2c.h"
 #include "tim.h"
 #include "usart.h"
-#include "usb_device.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "FocCommon.h"
-#include "Motor.h"
+#include "Motor_port_template_G431.h"
 #include <stdint.h>
-#include <arm_math.h>
+// #include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -52,12 +49,9 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-CORDIC_ConfigTypeDef sCordicConfig;
-uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len);
+static const uint16_t delay_ms[] = {100, 100, 100, 700};
+static uint8_t delay_idx = 0;
 FOC_t *FOC_motor[4] = {NULL};
-bool motor[4] = {0};
-uint8_t motor_n = 0;
-
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -102,57 +96,24 @@ int main(void)
   MX_DMA_Init();
   MX_ADC1_Init();
   MX_ADC2_Init();
-  MX_CORDIC_Init();
-  MX_FMAC_Init();
   MX_TIM1_Init();
   MX_TIM2_Init();
   MX_TIM3_Init();
   MX_TIM8_Init();
+  MX_USB_PCD_Init();
+  MX_I2C1_Init();
   MX_USART3_UART_Init();
-  MX_USB_Device_Init();
-  MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
-
-  /*##-2- Configure the CORDIC peripheral ####################################*/
-  sCordicConfig.Function         = CORDIC_FUNCTION_SINE;     /* sine function */
-  sCordicConfig.Precision        = CORDIC_PRECISION_6CYCLES; /* max precision for q1.31 sine */
-  sCordicConfig.Scale            = CORDIC_SCALE_0;           /* no scale */
-  sCordicConfig.NbWrite          = CORDIC_NBWRITE_1;         /* One input data: angle. Second input data (modulus) is 1 after cordic reset */
-  sCordicConfig.NbRead           = CORDIC_NBREAD_2;          /* Two output data: sine then cosine */
-  sCordicConfig.InSize           = CORDIC_INSIZE_32BITS;     /* q1.31 format for input data */
-  sCordicConfig.OutSize          = CORDIC_OUTSIZE_32BITS;    /* q1.31 format for output data */
-
-  if (HAL_CORDIC_Configure(&hcordic, &sCordicConfig) != HAL_OK)
-  {
-    /* Configuration Error */
-    Error_Handler();
-  }
-
-  uint16_t delay1[4] = {100, 100, 100, 100};
-  uint8_t cnt = 0;
-  // FOC_motor[0] = motor_init(&htim1);
-  FOC_motor[1] = motor_init(&htim8, &hadc2);
-    while (FOC_motor[1] == NULL)
-  {
-    HAL_Delay(delay1[cnt++%4]);
-    HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
-    /* USER CODE END WHILE */
-
-    /* USER CODE BEGIN 3 */
-  }
-  // HAL_TIMEx_HallSensor_Start_IT(&htim2);
-  // HAL_TIMEx_HallSensor_Start_IT(&htim3);
-  uint16_t delay[4] = {100, 100, 100, 700};
-  
-  // HAL_CORDIC_Calculate_DMA();
+  FOC_motor[0] = motor_init(&htim1, &hadc1, NULL);
+  FOC_motor[1] = motor_init(&htim8, &hadc2, &hi2c1);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    HAL_Delay(delay[cnt++%4]);
     HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
+    HAL_Delay(delay_ms[delay_idx++&0x3]);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -176,16 +137,15 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_HSI48;
-  RCC_OscInitStruct.HSIState = RCC_HSI_ON;
-  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI48|RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.HSEState = RCC_HSE_ON;
   RCC_OscInitStruct.HSI48State = RCC_HSI48_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
-  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
-  RCC_OscInitStruct.PLL.PLLM = RCC_PLLM_DIV1;
+  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+  RCC_OscInitStruct.PLL.PLLM = RCC_PLLM_DIV2;
   RCC_OscInitStruct.PLL.PLLN = 21;
   RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
-  RCC_OscInitStruct.PLL.PLLQ = RCC_PLLQ_DIV2;
+  RCC_OscInitStruct.PLL.PLLQ = RCC_PLLQ_DIV8;
   RCC_OscInitStruct.PLL.PLLR = RCC_PLLR_DIV2;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
@@ -208,75 +168,56 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
-/* [last][current] */
-uint8_t last[2] = {0}, current[2] = {0};
-const int8_t direction[8][8]  = 
-{
-	[0] = {},
-
-	[1] = {[3] = -100, [5] = 100},
-	[5] = {[1] = -100, [4] = 100},
-	[4] = {[5] = -100, [6] = 100},
-	[6] = {[4] = -100, [2] = 100},
-	[2] = {[6] = -100, [3] = 100},
-	[3] = {[2] = -100, [1] = 100},
-
-	[7] = {},
-};
-
-const uint16_t hall_angle[8] = {0, 28806, 6930, 1614, 17952, 23352, 12234, 0};
-const uint16_t hall_angle_r[8] = {0, 32377, 10347, 4747, 21261, 26815, 16157, 0};
 void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) 
 {
-  if(htim == &htim2)
-  {
-    // if(htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)
-    //   param.speed = HAL_TIM_ReadCapturedValue(&htim2, TIM_CHANNEL_1);
-    // param.HallA[2] = HAL_GPIO_ReadPin(HALL1_U_GPIO_Port, HALL1_U_Pin);
-    // param.HallA[1] = HAL_GPIO_ReadPin(HALL1_V_GPIO_Port, HALL1_V_Pin);
-    // param.HallA[0] = HAL_GPIO_ReadPin(HALL1_W_GPIO_Port, HALL1_W_Pin);
+  // if(htim == FOC_motor[1]->pSensor->priv)
+  // {
+  //   uint8_t sector[1] = {HALL1_U_GPIO_Port->IDR & 0x7};
+  //   FOC_motor[1]->pSensor->update(FOC_motor[1]->pSensor, sector, 1);
 
-    // // FOC_motor[1]->radian = ((uint16_t)(hall_angle[param.HallA[0]<<2|param.HallA[1]<<1|param.HallA[2]]-8192))%(uint16_t)32768;
-    // // HAL_UART_Transmit_DMA(&huart1, (uint8_t*)&param, sizeof(FocParam));
-    // current[0] = param.HallA[0] | param.HallA[1] << 1 | param.HallA[2] << 2;
-    // param.Dirction[0] = direction[last[0]][current[0]];
-    // last[0] = current[0];
-  }
-  else if(htim == &htim3)
-  {
-    // param.HallB[2] = HAL_GPIO_ReadPin(HALL2_U_GPIO_Port, HALL2_U_Pin);
-    // param.HallB[1] = HAL_GPIO_ReadPin(HALL2_V_GPIO_Port, HALL2_V_Pin);
-    // param.HallB[0] = HAL_GPIO_ReadPin(HALL2_W_GPIO_Port, HALL2_W_Pin);
-
-    // current[1] = param.HallB[0] | param.HallB[1] << 1 | param.HallB[2] << 2;
-    // param.Dirction[1] = direction[last[1]][current[1]];
-    // last[1] = current[1];
-  }
-  // CDC_Transmit_FS((uint8_t*)&param, sizeof(FocParam));
+  //   // // if(htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)
+  //   //   param.speed = HAL_TIM_ReadCapturedValue(&htim2, TIM_CHANNEL_1);
+  //   // param.HallA[2] = HAL_GPIO_ReadPin(HALL1_U_GPIO_Port, HALL1_U_Pin);
+  //   // param.HallA[1] = HAL_GPIO_ReadPin(HALL1_V_GPIO_Port, HALL1_V_Pin);
+  //   // param.HallA[0] = HAL_GPIO_ReadPin(HALL1_W_GPIO_Port, HALL1_W_Pin);
+  // }
+  // else if(htim == &htim3)
+  // {
+  //   // param.HallB[2] = HAL_GPIO_ReadPin(HALL2_U_GPIO_Port, HALL2_U_Pin);
+  //   // param.HallB[1] = HAL_GPIO_ReadPin(HALL2_V_GPIO_Port, HALL2_V_Pin);
+  //   // param.HallB[0] = HAL_GPIO_ReadPin(HALL2_W_GPIO_Port, HALL2_W_Pin);
+  // }
 }
 
-void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
+void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)
 {
-    if(hadc == FOC_motor[1]->pRsSamp->priv)
+    if(hadc == FOC_motor[1]->pRsSamp->pADC->priv)
     {
-      // FOC_motor[1]->GetPreCurrent(FOC_motor[1]);
-      FocControl(FOC_motor[1]);
-      // HAL_ADCEx_InjectedGetValue(&hadc2,ADC_INJECTED_RANK_4);
-      // param->adc_value[0] = FOC_motor[1]->ia;
-      // param->adc_value[1] = FOC_motor[1]->ib;
-      // param->adc_value[2] = FOC_motor[1]->ic;
-
+      FOC_motor[1]->Process(FOC_motor[1]);
+    }
+    else if(hadc == FOC_motor[0]->pRsSamp->pADC->priv)
+    {
+      FOC_motor[0]->Process(FOC_motor[0]);
     }
 }
 
-bool state = true;
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
-	if(GPIO_Pin == KEY1_Pin)
+
+  if(GPIO_Pin == KEY0_Pin)
   {
-    FOC_motor[1]->EnableMotor(FOC_motor[1], state);
-    state = state?false:true;
+    FOC_motor[0]->Enable(FOC_motor[0]);
+  }
+  else if(GPIO_Pin == KEY1_Pin)
+  {
+    FOC_motor[1]->Enable(FOC_motor[1]);
 	}
+  else if(GPIO_Pin == KEY2_Pin)
+  {
+    float iq = FOC_motor[1]->pPidCtrl->pid[PID_TYPE_IQ].target;
+    FOC_motor[1]->pPidCtrl->tar_set(FOC_motor[1]->pPidCtrl, PID_TYPE_IQ, iq + 0.25f);
+    // FOC_motor[1]->tar_iq += 0.25;
+  }
 }
 /* USER CODE END 4 */
 

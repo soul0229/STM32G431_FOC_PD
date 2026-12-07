@@ -11,25 +11,38 @@ typedef enum
     RESISTOR_MAX
 } Resistor_t;
 
-typedef struct {
-    float alpha;
-    float cutOffFreq;
-    float sampFreq;
-    int16_t prvValue[RESISTOR_MAX];
-} RsSampLPF_t;
+typedef struct 
+{
+    bool        (*init)(void *this);
+    void        (*fliter)(void *this, int16_t *);
+    uint16_t    cutOffFreq;
+    uint16_t    sampFreq;
+    void        *priv_data;
+} RsLPF_t;
 
 typedef struct
 {
     void        *priv;
-    void        (*Init)(void *priv);
-    uint16_t    (*getRsSample[RESISTOR_MAX])(void *priv);
-    void        *filterPriv;
+    void        (*init)(void *this);
+    bool        (*getSample)(void *this, int16_t *);
     float       amplifier;
-    float       sampRefVolt;
-    uint8_t     mOhm;
-    
+    float       RefVolt;
+    uint16_t    maxValue;
+    uint16_t    Average_cnt;
     uint32_t    offset[RESISTOR_MAX];
-    uint16_t    averageCnt;
+    uint16_t    sampValue[RESISTOR_MAX];
+    uint8_t     mOhm;
+    uint8_t     resistor_num;
+} ADC_t;
+
+typedef struct
+{
+    ADC_t       *pADC;
+    RsLPF_t     *pFilter;
+    bool        (*init)(void *this);
+    bool        (*getAmpere)(void *this);
+    float       toAmpere;
+    int16_t     currect[RESISTOR_MAX];
 } RsSamp_t;
 
 

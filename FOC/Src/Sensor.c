@@ -1,13 +1,12 @@
 #include "FocCommon.h"
-/* common */
 
-bool sensor_register(FOC_t *pFOC, const Sensor_t *pSensor)
+bool Sensor_register(FOC_t *pFOC, const Sensor_t *pSensor, void *priv)
 {
 	if(pFOC == NULL || pSensor == NULL)
 	{
 		return false;
 	}
-	if(!pSensor->get_angle || !pSensor->init)
+	if(!pSensor->getAngle || !pSensor->init || !pSensor->update)
 	{
 		return false;
 	}
@@ -18,20 +17,30 @@ bool sensor_register(FOC_t *pFOC, const Sensor_t *pSensor)
 		return false;
 	}
 
-	*pFOC->pSensor = *pSensor;
+	*pFOC->pSensor 			= *pSensor;
+	pFOC->pSensor->angle 	= &pFOC->radian;
+	pFOC->pSensor->priv 	= priv;
 	return true; // Sensor registered successfully
 }
 
-bool sensor_unregister(FOC_t *pFOC)
+bool Sensor_unregister(FOC_t *pFOC)
 {
 	if(pFOC == NULL)
 	{
 		return false;
 	}
+
 	if(pFOC->pSensor)
 	{
+		Sensor_t *pSensor = pFOC->pSensor;
+		if(pSensor->priv_data)
+		{
+			free(pSensor->priv_data);
+			pSensor->priv_data = NULL;
+		}
 		free(pFOC->pSensor);
+		pFOC->pSensor = NULL;
 	}
 	
-	return true; // Sensor registered successfully
+	return true; // Sensor unregistered successfully
 }

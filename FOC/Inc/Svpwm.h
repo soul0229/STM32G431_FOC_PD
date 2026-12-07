@@ -10,7 +10,7 @@ typedef enum
     PHASE_W,
     PHASE_INT,
     PHASE_MAX
-} Phase_t;
+} PWM_Phase_t;
 
 typedef enum
 {
@@ -29,18 +29,21 @@ typedef struct
 {
     void *priv;
     void (*enable)(void *priv, bool);
-    void (*SetPWM[PHASE_MAX])(void *priv, int16_t);
-} PWM_Opt;
+    void (*setPWM)(void *priv, uint16_t *);
+    float udc;
+    uint16_t cycle;
+} PWM_t;
 
 typedef struct
 {
-    PWM_Opt PwmOpts;
-    void (*Init)(void *this);
-    void (*SectorJudgment)(void *this);
-    void (*VectorTime)(void *this);
-    void (*Generate)(void *this);
+    PWM_t *pPWM;
+    bool (*init)(void *this);
+    void (*sectorJudgment)(void *this);
+    void (*vectorTime)(void *this);
+    void (*generate)(void *this);
 
-    float udc;
+    float modulus_max;
+
     float u_alpha;
     float u_beta;
     float u1;
@@ -55,25 +58,15 @@ typedef struct
     float t5;
     float t6;
     float t7;
-    int32_t ts;
-    int32_t maxTs;
-    int32_t adcTs;
+    float tk;
+    uint16_t ts;
+    uint16_t adcTs;
     Sector_t sector;
 
-    uint16_t t_PWM[PHASE_MAX];
+    uint16_t phasePWM[PHASE_MAX];
 } Svpwm_t;
 
-Svpwm_t *Svpwm_init(PWM_Opt *pPWM_opts, void *priv);
+Svpwm_t *Svpwm_init(PWM_t *pPWM_opts, void *priv);
 void Svpwm_deinit(Svpwm_t *pSvpwm);
-
-typedef struct {
-	uint16_t header;
-	uint16_t PWM[PHASE_MAX];
-    uint8_t HallA[3];
-    uint8_t DIR;
-    int16_t adc_value[3];
-    uint32_t angle;
-    uint16_t tail;
-} FocParam;
 
 #endif /* Svpwm_h */

@@ -1,7 +1,4 @@
-
-#include "FocCommon.h"
 #include <stdint.h>
-
 
 /* max value is 0x7fff */
 static const int16_t SinCosTab[4096] = 
@@ -520,14 +517,9 @@ static const int16_t SinCosTab[4096] =
     0xfe6e, 0xfea1, 0xfed3, 0xff05, 0xff37, 0xff6a, 0xff9c, 0xffce
 };
 
-
-void sin_cos_4096(uint16_t angle, float32_t *sine, float32_t *cosine)
+void sin_cos_65536(uint16_t angle, float *sine, float *cosine)
 {
-#ifdef USE_SINCOS_TAB
-    *sine   = (float32_t)SinCosTab[angle & 0xFFF] / 0x8000;
-    *cosine = (float32_t)SinCosTab[(angle + 0x400) & 0xFFF] / 0x8000;
-#else
-    *sine   = (float32_t)arm_sin_q15(angle) / 0x8000;
-    *cosine = (float32_t)arm_cos_q15(angle) / 0x8000;
-#endif
+    angle >>= 4;
+    *sine   = (float)SinCosTab[angle] / 0x8000;
+    *cosine = (float)SinCosTab[(angle + 0x400) & 0xFFF] / 0x8000;
 }
