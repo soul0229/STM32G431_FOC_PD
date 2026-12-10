@@ -18,7 +18,7 @@ bool Sensor_register(FOC_t *pFOC, const Sensor_t *pSensor, void *priv)
 	}
 
 	*pFOC->pSensor 			= *pSensor;
-	pFOC->pSensor->angle 	= &pFOC->radian;
+	pFOC->pSensor->parent 	= pFOC;
 	pFOC->pSensor->priv 	= priv;
 	return true; // Sensor registered successfully
 }

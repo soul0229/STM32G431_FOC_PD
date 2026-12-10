@@ -9,6 +9,10 @@ static bool MT6701_init(void *this)
 {
     // MT6701 initialization code
     Sensor_t *pSensor = (Sensor_t *)this;
+    if(pSensor == NULL || pSensor->parent == NULL)
+    {
+        return false;
+    }
 
     // Initialize the sensor's private data if needed
     pSensor->type = SENSOR_TYPE_MT6701;
@@ -28,13 +32,11 @@ static bool MT6701_init(void *this)
 static bool MT6701_get_angle(void *this)
 {
     Sensor_t *pSensor = (Sensor_t *)this;
-    if(pSensor == NULL || pSensor->angle == NULL)
-    {
-        return false;
-    }
+    FOC_t *pFOC = pSensor->parent;
     uint8_t data[2];
-    pSensor->bus_read(pSensor, pSensor->dev_addr << 1, pSensor->mem_addr, &data[0], 2);
-    *pSensor->angle = ((uint16_t)data[0] << 8) | data[1];
+    pSensor->bus_read(pSensor, MT6701_addr << 1, MT6701_data_h, &data[0], 2);
+    uint16_t MechanicalAngle = ((uint16_t)data[0] << 8) | data[1];
+    pFOC->ElectricalAngle = MechanicalAngle * pSensor->polePairs;
 
     return true;
 }
@@ -45,4 +47,5 @@ const Sensor_t sensor_mt6701 =
 	.getAngle 	= MT6701_get_angle,
     .dev_addr   = MT6701_addr,
     .mem_addr   = MT6701_data_h,
+    .polePairs  = 6
 };

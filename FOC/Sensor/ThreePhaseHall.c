@@ -15,7 +15,11 @@ static const int8_t hall_dir_map[MAX_SECTOR][MAX_SECTOR] =
 static bool three_phase_hall_init(void *this)
 {
 	// Hall sensor initialization code
-	Sensor_t *pSensor = (Sensor_t *)this;
+	Sensor_t *pSensor 	= (Sensor_t *)this;
+	if(pSensor == NULL || pSensor->parent == NULL)
+    {
+        return false;
+    }
 
 	// Initialize the sensor's private data if needed
 	pSensor->type 			= SENSOR_TYPE_HALL;
@@ -42,18 +46,19 @@ static bool three_phase_hall_init(void *this)
 static bool three_phase_hall_get_angle(void *this)
 {
 	// Hall sensor initialization code
-	Sensor_t 	*pSensor = (Sensor_t *)this;
-	HallData_t 	*data 	= pSensor->priv_data;
+	Sensor_t *pSensor 	= (Sensor_t *)this;
+	FOC_t *pFOC 		= pSensor->parent;
+	HallData_t *data 	= pSensor->priv_data;
 	if(data->samp_cnt < SAMPLE_CNT)
 	{
-		(*pSensor->angle) += data->inc_value;
+		pFOC->ElectricalAngle += data->inc_value;
 		return false;
 	}
 
 	// *pSensor->angle = data->trans_state[data->dir][data->sector] + data->sector_ofs;
 	// data->sector_ofs += data->inc_value;
 
-	(*pSensor->angle) += data->inc_value;
+	pFOC->ElectricalAngle += data->inc_value;
 
 	return true;
 }
@@ -64,9 +69,10 @@ static bool three_phase_hall_get_angle(void *this)
 static void three_phase_hall_update(void *this, void *priv, uint16_t speed)
 {
 	// Hall sensor initialization code
-	Sensor_t 		*pSensor 	= (Sensor_t *)this;
-	HallData_t 		*data 		= pSensor->priv_data;
-	Sector_t 		cur_sector 	= *(Sector_t*)priv;
+	Sensor_t *pSensor 	= (Sensor_t *)this;
+	FOC_t *pFOC 		= pSensor->parent;
+	HallData_t *data 	= pSensor->priv_data;
+	Sector_t cur_sector = *(Sector_t*)priv;
 
 	data->dir 			= hall_dir_map[data->sector][cur_sector];
 	data->sector 		= cur_sector;
@@ -81,7 +87,7 @@ static void three_phase_hall_update(void *this, void *priv, uint16_t speed)
 		// }
 		// data->trans_state[data->dir][cur_sector] += (*pSensor->angle);
 		// data->trans_state[data->dir][cur_sector] /= value;
-		data->trans_state[0][data->dir][cur_sector] = *pSensor->angle;
+		data->trans_state[0][data->dir][cur_sector] = pFOC->ElectricalAngle;
 		data->samp_cnt++;
 		return;
 	}
@@ -94,6 +100,5 @@ const Sensor_t sensor_three_hall =
 	.init		= three_phase_hall_init,
 	.update		= three_phase_hall_update,
 	.getAngle 	= three_phase_hall_get_angle,
-	.polePairs	= 6
 };
 

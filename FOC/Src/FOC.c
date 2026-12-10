@@ -1,3 +1,4 @@
+#include "FOC.h"
 #include "FocCommon.h"
 
 static void ClarkeTransform(void *this)
@@ -11,7 +12,7 @@ static void ParkTransform(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
     float sine, cosine;
-    pFOC->sin_cos_65536(pFOC->radian, &sine, &cosine);
+    pFOC->sin_cos_65536(pFOC->ElectricalAngle, &sine, &cosine);
     pFOC->id = pFOC->iAlpha * cosine  + pFOC->iBeta * sine;
     pFOC->iq = -pFOC->iAlpha * sine  + pFOC->iBeta * cosine;
 }
@@ -24,7 +25,7 @@ static void ParkAntiTransform(void *this)
     pid_t *pPid         = pPidCtrl->pid;
 
     float sine, cosine;
-    pFOC->sin_cos_65536(pFOC->radian, &sine, &cosine);
+    pFOC->sin_cos_65536(pFOC->ElectricalAngle, &sine, &cosine);
 
     float modulus = pPid[PID_TYPE_ID].out * pPid[PID_TYPE_ID].out + pPid[PID_TYPE_IQ].out * pPid[PID_TYPE_IQ].out;
     if (modulus > pSvpwm->modulus_max) {
@@ -55,15 +56,22 @@ static void CallBack(void *this)
 
 }
 
-static void FocProcess(void *this)
+void sensor_less_open_loop(void *this)
+{
+    FOC_t *pFOC         = (FOC_t *)this;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
+
+    pFOC->ElectricalAngle += 64;
+
+    pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
+    pPidCtrl->pid[PID_TYPE_IQ].out = 0.2f;
+}
+
+void sensor_use_current_loop_close(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
-    if(pFOC == NULL)
-    {
-        return;
-    }
-    
-    Svpwm_t *pSvpwm     = pFOC->pSvpwm;
+    pFOC->ElectricalAngle += 64;
+
     RsSamp_t *pRsSamp   = pFOC->pRsSamp;
     Sensor_t *pSensor   = pFOC->pSensor;
     PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
@@ -75,36 +83,43 @@ static void FocProcess(void *this)
             return;
         }
     }
+    pSensor->getAngle(pSensor);
 
-    // if(pSensor)
-    // {
-    //     pSensor->getAngle(pSensor);
-    // }
-    // else 
-    {
-        pFOC->radian += 64;
-    }
+    pFOC->ia = pRsSamp->currect[RESISTOR_U];
+    pFOC->ib = pRsSamp->currect[RESISTOR_V];
+    pFOC->ic = pRsSamp->currect[RESISTOR_W];
 
+    pFOC->ClarkeTransform(pFOC);
+    pFOC->ParkTransform(pFOC);
 
-    // pFOC->ia = pRsSamp->currect[RESISTOR_U];
-    // pFOC->ib = pRsSamp->currect[RESISTOR_V];
-    // pFOC->ic = pRsSamp->currect[RESISTOR_W];
+    pFOC->id = pFOC->id * pRsSamp->toAmpere;
+    pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
 
-    // pFOC->ClarkeTransform(pFOC);
-    // pFOC->ParkTransform(pFOC);
-
-    // pFOC->id = pFOC->id * pRsSamp->toAmpere;
-    // pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
-
-    // PID_Calc(&pFOC->idPID, pFOC->tar_id, pFOC->id);
-    // PID_Calc(&pFOC->iqPID, pFOC->tar_iq, pFOC->iq);
     pPidCtrl->calc(pPidCtrl, PID_TYPE_ID, pFOC->id);
     pPidCtrl->calc(pPidCtrl, PID_TYPE_IQ, pFOC->iq);
+}
 
 
-    pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
-    pPidCtrl->pid[PID_TYPE_IQ].out = 0.2f;
 
+static void (*pross_type[FOC_TYPE_MAX])(void *this) =
+{
+    [FOC_TYPE_SENUSE_CURRENT_CLOSE]    = sensor_use_current_loop_close,
+    [FOC_TYPE_SENLESS_CURRENT_OPEN]    = sensor_less_open_loop,
+
+};
+
+
+static void FocProcess(void *this)
+{
+    FOC_t *pFOC = (FOC_t *)this;
+    if(pFOC == NULL)
+    {
+        return;
+    }
+    
+    Svpwm_t *pSvpwm     = pFOC->pSvpwm;
+
+    pFOC->FocType(pFOC);
     pFOC->ParkAntiTransform(pFOC);
     
     if(pSvpwm)
@@ -117,14 +132,12 @@ static void FocProcess(void *this)
     pFOC->callback(pFOC);
 }
 
-bool FOC_init(FOC_t *pFOC, cb_t *cb)
+bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
 {
     if(pFOC == NULL)
     {
         return false;
     }
-
-    pFOC->rNum = 3;
 
     if(pFOC->sin_cos_65536 == NULL)
     {
@@ -169,6 +182,7 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb)
     pFOC->ParkTransform     = ParkTransform;
     pFOC->ParkAntiTransform = ParkAntiTransform;
     pFOC->callback          = CallBack;
+    pFOC->FocType           = pross_type[type];
 
     if(cb)
     {

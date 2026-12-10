@@ -1,12 +1,8 @@
-#include <stdint.h>
-#include "MT6701.h"
 #include "main.h"
 #include "FocCommon.h"
 #include "Motor_port_template_G431.h"
 #include "ThreePhaseHall.h"
-#include "stm32g4xx_hal_def.h"
-
-extern const Sensor_t sensor;
+#include "MT6701.h"
 
 /* pwm */
 static void SetTIMxUVWIChannelHighLeaveTimePWM(void *priv, uint16_t *time)
@@ -255,7 +251,7 @@ void foc_call_back(void *this)
     param->adc_value[RESISTOR_W] = pRsSamp->currect[RESISTOR_W];
 	param->Id_out = pPid[PID_TYPE_ID].out;
 	param->Iq_out = pPid[PID_TYPE_IQ].out;
-	param->angle = pFOC->radian;
+	param->angle = pFOC->ElectricalAngle;
 
 	// param->Id = pFOC->id;
     // param->Iq = pFOC->iq;
@@ -336,7 +332,7 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 		goto PID_register_error;
 	}
 
-	if(!FOC_init(pFOC, foc_call_back))
+	if(!FOC_init(pFOC, foc_call_back, FOC_TYPE_SENLESS_CURRENT_OPEN))
 	{
 		goto FOC_init_error;
 	}

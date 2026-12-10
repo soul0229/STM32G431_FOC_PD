@@ -16,13 +16,21 @@ typedef enum
     PHASE_NUM
 } Ampere_Phase_t;
 
+typedef enum 
+{
+    FOC_TYPE_SENUSE_CURRENT_CLOSE,
+    FOC_TYPE_SENUSE_SPEED_CLOSE,
+    FOC_TYPE_SENUSE_POS_CLOSE,
+    FOC_TYPE_SENLESS_CURRENT_OPEN,
+    FOC_TYPE_MAX
+} Foc_type_t;
+
 
 typedef void (cb_t)(void *this);
 
 typedef struct
 {
     bool        isEnable;
-	uint8_t     rNum;
     
     int16_t     ia;
     int16_t     ib;
@@ -33,8 +41,9 @@ typedef struct
 
     float       iq;
     float       id;
-
-    uint16_t    radian;        // 弧度
+    
+    uint16_t    MechanicalAngle;
+    uint16_t    ElectricalAngle;        // 弧度
 
 
     Svpwm_t     *pSvpwm;
@@ -48,6 +57,8 @@ typedef struct
     void        (*ClarkeTransform)(void *this);
     void        (*ParkTransform)(void *this);
     void        (*ParkAntiTransform)(void *this);
+
+    void        (*FocType)(void *this);
 
     cb_t        *callback;
 } FOC_t;

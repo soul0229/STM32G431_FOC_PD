@@ -66,7 +66,4 @@ typedef struct
     uint16_t phasePWM[PHASE_MAX];
 } Svpwm_t;
 
-Svpwm_t *Svpwm_init(PWM_t *pPWM_opts, void *priv);
-void Svpwm_deinit(Svpwm_t *pSvpwm);
-
 #endif /* Svpwm_h */

@@ -172,7 +172,7 @@ void foc_call_back(void *this)
     param->adc_value[RESISTOR_W] = pRsSamp->currect[RESISTOR_W];
 	param->Id_out = pFOC->idPID.out;
 	param->Iq_out = pFOC->iqPID.out;
-	param->angle = pFOC->radian;
+	param->angle = pFOC->ElectricalAngle;
 
 	// param->Id = pFOC->id;
     // param->Iq = pFOC->iq;

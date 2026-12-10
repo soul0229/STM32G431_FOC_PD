@@ -42,6 +42,7 @@ typedef struct
             uint8_t     mem_addr;
         };
     };
+    void            *parent;
 } Sensor_t;
 
 #endif
