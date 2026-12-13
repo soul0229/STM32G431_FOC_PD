@@ -251,7 +251,7 @@ void foc_call_back(void *this)
     param->adc_value[RESISTOR_W] = pRsSamp->currect[RESISTOR_W];
 	param->Id_out = pPid[PID_TYPE_ID].out;
 	param->Iq_out = pPid[PID_TYPE_IQ].out;
-	param->angle = pFOC->ElectricalAngle;
+	param->angle = pFOC->MAngle;
 
 	// param->Id = pFOC->id;
     // param->Iq = pFOC->iq;
@@ -282,7 +282,7 @@ void sensor_init_cb(void *this)
 void sensor_bus_read(void *this, uint16_t dev_addr, uint16_t mem_addr, uint8_t *data, uint16_t len)
 {
 	Sensor_t 	*pSensor = (Sensor_t *)this;
-	HAL_I2C_Mem_Read(pSensor->priv, dev_addr, mem_addr, I2C_MEMADD_SIZE_8BIT, data, len, 100);
+	HAL_I2C_Mem_Read_DMA(pSensor->priv, dev_addr, mem_addr, I2C_MEMADD_SIZE_8BIT, data, len);
 }
 
 /* init */
@@ -332,7 +332,7 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 		goto PID_register_error;
 	}
 
-	if(!FOC_init(pFOC, foc_call_back, FOC_TYPE_SENLESS_CURRENT_OPEN))
+	if(!FOC_init(pFOC, foc_call_back, FOC_TYPE_SENLESS_OPEN))
 	{
 		goto FOC_init_error;
 	}

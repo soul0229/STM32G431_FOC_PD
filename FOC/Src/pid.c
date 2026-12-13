@@ -20,6 +20,7 @@ bool PID_register(FOC_t *pFOC, const PidCtrl_t *pPidCtrl)
     }
 
     *pFOC->pPidCtrl = *pPidCtrl;
+    pFOC->pPidCtrl->parent = pFOC;
 
     return true;
 }

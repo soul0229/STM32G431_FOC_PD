@@ -18,10 +18,11 @@ typedef enum
 
 typedef enum 
 {
-    FOC_TYPE_SENUSE_CURRENT_CLOSE,
-    FOC_TYPE_SENUSE_SPEED_CLOSE,
-    FOC_TYPE_SENUSE_POS_CLOSE,
-    FOC_TYPE_SENLESS_CURRENT_OPEN,
+    FOC_TYPE_SENUSE_OPEN,
+    FOC_TYPE_SENUSE_CURRENT,
+    FOC_TYPE_SENUSE_SPEED,
+    FOC_TYPE_SENUSE_POS,
+    FOC_TYPE_SENLESS_OPEN,
     FOC_TYPE_MAX
 } Foc_type_t;
 
@@ -42,8 +43,8 @@ typedef struct
     float       iq;
     float       id;
     
-    uint16_t    MechanicalAngle;
-    uint16_t    ElectricalAngle;        // 弧度
+    uint16_t    MAngle;
+    uint16_t    EAngle;        // 弧度
 
 
     Svpwm_t     *pSvpwm;

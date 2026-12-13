@@ -1,76 +1,35 @@
-#include "FOC.h"
 #include "FocCommon.h"
 
-static void ClarkeTransform(void *this)
-{
-    FOC_t *pFOC = (FOC_t *)this;
-    pFOC->iAlpha = pFOC->ia;
-    pFOC->iBeta = (pFOC->ia + 2.0f * pFOC->ib) * FLOAT_SQRT3_3;
-}
-
-static void ParkTransform(void *this)
-{
-    FOC_t *pFOC = (FOC_t *)this;
-    float sine, cosine;
-    pFOC->sin_cos_65536(pFOC->ElectricalAngle, &sine, &cosine);
-    pFOC->id = pFOC->iAlpha * cosine  + pFOC->iBeta * sine;
-    pFOC->iq = -pFOC->iAlpha * sine  + pFOC->iBeta * cosine;
-}
-
-static void ParkAntiTransform(void *this)
-{
-    FOC_t *pFOC = (FOC_t *)this;
-    Svpwm_t *pSvpwm     = pFOC->pSvpwm;
-    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-    pid_t *pPid         = pPidCtrl->pid;
-
-    float sine, cosine;
-    pFOC->sin_cos_65536(pFOC->ElectricalAngle, &sine, &cosine);
-
-    float modulus = pPid[PID_TYPE_ID].out * pPid[PID_TYPE_ID].out + pPid[PID_TYPE_IQ].out * pPid[PID_TYPE_IQ].out;
-    if (modulus > pSvpwm->modulus_max) {
-        float scale = pSvpwm->modulus_max / modulus;
-        pPid[PID_TYPE_ID].out *= scale;
-        pPid[PID_TYPE_IQ].out *= scale;
-    }
-
-    pSvpwm->u_alpha = pPid[PID_TYPE_ID].out * cosine - pPid[PID_TYPE_IQ].out * sine;
-    pSvpwm->u_beta  = pPid[PID_TYPE_ID].out * sine + pPid[PID_TYPE_IQ].out * cosine;
-}
-
-static void MotorEnable(void *this)
-{
-    FOC_t *pFOC = (FOC_t *)this;
-    PWM_t *pPWM =  pFOC->pSvpwm->pPWM;
-    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-
-    pFOC->isEnable = pFOC->isEnable?false:true;
-    if (pFOC->isEnable) {
-        pPidCtrl->reset(pPidCtrl);
-    }
-    pPWM->enable(pPWM->priv, pFOC->isEnable);
-}
-
-static void CallBack(void *this)
-{
-
-}
-
-void sensor_less_open_loop(void *this)
+static void sensor_less_open_loop(void *this)
 {
     FOC_t *pFOC         = (FOC_t *)this;
     PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
 
-    pFOC->ElectricalAngle += 64;
+    pFOC->EAngle += 128;
 
     pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
-    pPidCtrl->pid[PID_TYPE_IQ].out = 0.2f;
+    pPidCtrl->pid[PID_TYPE_IQ].out = 1.2f;
 }
 
-void sensor_use_current_loop_close(void *this)
+static void sensor_use_open(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
-    pFOC->ElectricalAngle += 64;
+    Sensor_t *pSensor   = pFOC->pSensor;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
+
+    if(!pSensor->getAngle(pSensor))
+    {
+        return;
+    }
+
+    pPidCtrl->pid[PID_TYPE_ID].out = 0.2f;
+    pPidCtrl->pid[PID_TYPE_IQ].out = 0.0f;
+}
+
+static void sensor_use_current_loop(void *this)
+{
+    FOC_t *pFOC = (FOC_t *)this;
+    pFOC->EAngle += 64;
 
     RsSamp_t *pRsSamp   = pFOC->pRsSamp;
     Sensor_t *pSensor   = pFOC->pSensor;
@@ -101,13 +60,68 @@ void sensor_use_current_loop_close(void *this)
 
 
 
-static void (*pross_type[FOC_TYPE_MAX])(void *this) =
+static void (*const pross_type[FOC_TYPE_MAX])(void *this) =
 {
-    [FOC_TYPE_SENUSE_CURRENT_CLOSE]    = sensor_use_current_loop_close,
-    [FOC_TYPE_SENLESS_CURRENT_OPEN]    = sensor_less_open_loop,
-
+    [FOC_TYPE_SENUSE_OPEN]      = sensor_use_open,
+    [FOC_TYPE_SENUSE_CURRENT]   = sensor_use_current_loop,
+    [FOC_TYPE_SENLESS_OPEN]     = sensor_less_open_loop,
 };
 
+
+static void ClarkeTransform(void *this)
+{
+    FOC_t *pFOC = (FOC_t *)this;
+    pFOC->iAlpha = pFOC->ia;
+    pFOC->iBeta = (pFOC->ia + 2.0f * pFOC->ib) * FLOAT_SQRT3_3;
+}
+
+static void ParkTransform(void *this)
+{
+    FOC_t *pFOC = (FOC_t *)this;
+    float sine, cosine;
+    pFOC->sin_cos_65536(pFOC->EAngle, &sine, &cosine);
+    pFOC->id = pFOC->iAlpha * cosine  + pFOC->iBeta * sine;
+    pFOC->iq = -pFOC->iAlpha * sine  + pFOC->iBeta * cosine;
+}
+
+static void ParkAntiTransform(void *this)
+{
+    FOC_t *pFOC = (FOC_t *)this;
+    Svpwm_t *pSvpwm     = pFOC->pSvpwm;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
+    pid_t *pPid         = pPidCtrl->pid;
+
+    float sine, cosine;
+    pFOC->sin_cos_65536(pFOC->EAngle, &sine, &cosine);
+
+    float modulus = pPid[PID_TYPE_ID].out * pPid[PID_TYPE_ID].out + pPid[PID_TYPE_IQ].out * pPid[PID_TYPE_IQ].out;
+    if (modulus > pSvpwm->modulus_max) {
+        float scale = pSvpwm->modulus_max / modulus;
+        pPid[PID_TYPE_ID].out *= scale;
+        pPid[PID_TYPE_IQ].out *= scale;
+    }
+
+    pSvpwm->u_alpha = pPid[PID_TYPE_ID].out * cosine - pPid[PID_TYPE_IQ].out * sine;
+    pSvpwm->u_beta  = pPid[PID_TYPE_ID].out * sine + pPid[PID_TYPE_IQ].out * cosine;
+}
+
+static void MotorEnable(void *this)
+{
+    FOC_t *pFOC = (FOC_t *)this;
+    PWM_t *pPWM =  pFOC->pSvpwm->pPWM;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
+
+    pFOC->isEnable = pFOC->isEnable?false:true;
+    if (pFOC->isEnable) {
+        pPidCtrl->reset(pPidCtrl);
+    }
+    pPWM->enable(pPWM->priv, pFOC->isEnable);
+}
+
+static void CallBack(void *this)
+{
+
+}
 
 static void FocProcess(void *this)
 {
@@ -183,6 +197,12 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
     pFOC->ParkAntiTransform = ParkAntiTransform;
     pFOC->callback          = CallBack;
     pFOC->FocType           = pross_type[type];
+
+    if(type == FOC_TYPE_SENUSE_OPEN)
+    {
+        pFOC->pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
+        pFOC->pPidCtrl->pid[PID_TYPE_IQ].out = 0.2f;
+    }
 
     if(cb)
     {

@@ -31,6 +31,7 @@ typedef struct
     void (*calc)(void *this, PID_type_t type, float feedback);
     pid_t pid[PID_TYPE_NUM];
     void *priv_data;
+    void *parent;
 } PidCtrl_t;
 
 #endif

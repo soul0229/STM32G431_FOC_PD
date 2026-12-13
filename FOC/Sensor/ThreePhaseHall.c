@@ -51,20 +51,17 @@ static bool three_phase_hall_get_angle(void *this)
 	HallData_t *data 	= pSensor->priv_data;
 	if(data->samp_cnt < SAMPLE_CNT)
 	{
-		pFOC->ElectricalAngle += data->inc_value;
+		pFOC->EAngle += data->inc_value;
 		return false;
 	}
 
 	// *pSensor->angle = data->trans_state[data->dir][data->sector] + data->sector_ofs;
 	// data->sector_ofs += data->inc_value;
 
-	pFOC->ElectricalAngle += data->inc_value;
+	pFOC->EAngle += data->inc_value;
 
 	return true;
 }
-
-
-/* your update code */
 
 static void three_phase_hall_update(void *this, void *priv, uint16_t speed)
 {
@@ -87,7 +84,7 @@ static void three_phase_hall_update(void *this, void *priv, uint16_t speed)
 		// }
 		// data->trans_state[data->dir][cur_sector] += (*pSensor->angle);
 		// data->trans_state[data->dir][cur_sector] /= value;
-		data->trans_state[0][data->dir][cur_sector] = pFOC->ElectricalAngle;
+		data->trans_state[0][data->dir][cur_sector] = pFOC->EAngle;
 		data->samp_cnt++;
 		return;
 	}
@@ -100,5 +97,6 @@ const Sensor_t sensor_three_hall =
 	.init		= three_phase_hall_init,
 	.update		= three_phase_hall_update,
 	.getAngle 	= three_phase_hall_get_angle,
+	.polePairs	= 6
 };
 
