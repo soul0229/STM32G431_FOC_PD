@@ -25,7 +25,7 @@ static bool RsSample_getAmpere(void *this)
     RsLPF_t *pLPF       = pRsSamp->pFilter;
 
     status = pADC->getSample(pADC, pRsSamp->currect);
-    if(pLPF)
+    if(pLPF && status)
     {
         pLPF->fliter(pLPF, pRsSamp->currect);
     }

@@ -105,7 +105,7 @@ int main(void)
   MX_USART3_UART_Init();
   /* USER CODE BEGIN 2 */
   FOC_motor[0] = motor_init(&htim1, &hadc1, NULL);
-  FOC_motor[1] = motor_init(&htim8, &hadc2, &hi2c1);
+  FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -206,7 +206,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 
   if(GPIO_Pin == KEY0_Pin)
   {
-    FOC_motor[0]->Enable(FOC_motor[0]);
+    FOC_motor[1]->tar[PID_TYPE_ID] -= 0.25;
   }
   else if(GPIO_Pin == KEY1_Pin)
   {
@@ -214,9 +214,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 	}
   else if(GPIO_Pin == KEY2_Pin)
   {
-    float iq = FOC_motor[1]->pPidCtrl->pid[PID_TYPE_IQ].target;
-    FOC_motor[1]->pPidCtrl->tar_set(FOC_motor[1]->pPidCtrl, PID_TYPE_IQ, iq + 0.25f);
-    // FOC_motor[1]->tar_iq += 0.25;
+    FOC_motor[1]->tar[PID_TYPE_ID] += 0.25;
   }
 }
 /* USER CODE END 4 */

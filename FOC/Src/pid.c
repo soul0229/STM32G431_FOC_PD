@@ -8,7 +8,7 @@ bool PID_register(FOC_t *pFOC, const PidCtrl_t *pPidCtrl)
     }
 
     if(pPidCtrl->init == NULL || pPidCtrl->reset == NULL || \
-        pPidCtrl->calc == NULL || pPidCtrl->tar_set == NULL)
+        pPidCtrl->calc == NULL)
     {
         return false;
     }

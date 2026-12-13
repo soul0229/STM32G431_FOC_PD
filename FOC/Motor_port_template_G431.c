@@ -4,6 +4,13 @@
 #include "ThreePhaseHall.h"
 #include "MT6701.h"
 
+/* my three phase hall motor pid param. */
+const pid_t my_hall_motor[PID_TYPE_NUM] = 
+{
+	[PID_TYPE_ID] = {.kp = 1.5f, .ki = 0.30f, .kd = 1.800f, .integral_limit = 5.0f, .output_limit = 5.0f},
+	[PID_TYPE_IQ] = {.kp = 1.5f, .ki = 0.80f, .kd = 0.800f, .integral_limit = 5.0f, .output_limit = 5.0f}
+};
+
 /* pwm */
 static void SetTIMxUVWIChannelHighLeaveTimePWM(void *priv, uint16_t *time)
 {
@@ -70,10 +77,6 @@ static bool getRsSampleValue(void *this, int16_t *currect)
 {
 	ADC_t *pADC	= (ADC_t *)this;
 	
-	currect[RESISTOR_U] = pADC->sampValue[RESISTOR_U] - pADC->offset[RESISTOR_U];
-	currect[RESISTOR_V] = pADC->sampValue[RESISTOR_V] - pADC->offset[RESISTOR_V];
-	currect[RESISTOR_W] = pADC->sampValue[RESISTOR_W] - pADC->offset[RESISTOR_W];
-
 	if(pADC->Average_cnt < ADC_AVERAGE_NUM)
 	{
 		pADC->offset[RESISTOR_U] += pADC->sampValue[RESISTOR_U];
@@ -89,6 +92,10 @@ static bool getRsSampleValue(void *this, int16_t *currect)
 
 		return false;
 	}
+
+	currect[RESISTOR_U] = pADC->sampValue[RESISTOR_U] - pADC->offset[RESISTOR_U];
+	currect[RESISTOR_V] = pADC->sampValue[RESISTOR_V] - pADC->offset[RESISTOR_V];
+	currect[RESISTOR_W] = pADC->sampValue[RESISTOR_W] - pADC->offset[RESISTOR_W];
 	
 	return true;
 }
@@ -135,6 +142,13 @@ static void LPF_Fliter_Update(void* this, int16_t *phase)
 	RsLPF_t *pFilter 		= (RsLPF_t *)this;
 	LPF_data_t *pLPF_data 	= (LPF_data_t *)pFilter->priv_data;
 
+	if(pLPF_data->preValue[RESISTOR_U] + pLPF_data->preValue[RESISTOR_U] + pLPF_data->preValue[RESISTOR_U] == 0)
+	{
+		pLPF_data->preValue[RESISTOR_U] = phase[RESISTOR_U];
+	   	pLPF_data->preValue[RESISTOR_V] = phase[RESISTOR_V];
+        pLPF_data->preValue[RESISTOR_W] = phase[RESISTOR_W];
+	}
+
     pLPF_data->preValue[RESISTOR_U] = phase[RESISTOR_U] = pLPF_data->alpha * phase[RESISTOR_U] + (1.0f - pLPF_data->alpha) * pLPF_data->preValue[RESISTOR_U];
 	pLPF_data->preValue[RESISTOR_V] = phase[RESISTOR_V] = pLPF_data->alpha * phase[RESISTOR_V] + (1.0f - pLPF_data->alpha) * pLPF_data->preValue[RESISTOR_V];
 	pLPF_data->preValue[RESISTOR_W] = phase[RESISTOR_W] = pLPF_data->alpha * phase[RESISTOR_W] + (1.0f - pLPF_data->alpha) * pLPF_data->preValue[RESISTOR_W];
@@ -173,18 +187,14 @@ void PID_reset(void *this)
 {
 	PidCtrl_t *pPidCtrl = (PidCtrl_t *)this;
 	pid_t *pPid = pPidCtrl->pid;
+	FOC_t *pFOC = pPidCtrl->parent;
+
 	for(int i = 0; i < PID_TYPE_NUM; i++)
 	{
 		pPid[i].out = 0.0f;
-		pPid[i].target = 0.0f;
 	}
 	memset(pPidCtrl->priv_data, 0x00, sizeof(pid_priv_data_t) * PID_TYPE_NUM);
-}
-
-void PID_tar_set(void *this, PID_type_t type, float target)
-{
-	PidCtrl_t *pPidCtrl = (PidCtrl_t *)this;
-	pPidCtrl->pid[type].target = target;
+	memset(pFOC->tar, 0x00, sizeof(pFOC->tar));
 }
 
 void PID_calc(void *this, PID_type_t type, float feedback)
@@ -192,8 +202,9 @@ void PID_calc(void *this, PID_type_t type, float feedback)
 	PidCtrl_t *pPidCtrl = (PidCtrl_t *)this;
 	pid_priv_data_t *pPrivData = &((pid_priv_data_t *)pPidCtrl->priv_data)[type];
 	pid_t *pPid = &pPidCtrl->pid[type];
+	FOC_t *pFOC = pPidCtrl->parent;
 
-	float error = pPid->target - feedback;
+	float error = pFOC->tar[type] - feedback;
 	pPrivData->integral += error;
 
 	// Anti-windup
@@ -219,15 +230,11 @@ void PID_calc(void *this, PID_type_t type, float feedback)
 
 const PidCtrl_t pidCtrlDefault = 
 {
-	.init 		= PID_init,
-	.reset 		= PID_reset,
-	.tar_set 	= PID_tar_set,
-	.calc 		= PID_calc,
-	.pid = 
-	{
-		[PID_TYPE_ID] = {.kp = 0.1f, .ki = 0.01f, .kd = 0.001f, .integral_limit = 10.0f, .output_limit = 5.0f},
-		[PID_TYPE_IQ] = {.kp = 0.1f, .ki = 0.01f, .kd = 0.001f, .integral_limit = 10.0f, .output_limit = 5.0f}
-	}
+	.init 					= PID_init,
+	.reset 					= PID_reset,
+	.calc 					= PID_calc,
+	.pid[PID_TYPE_ID] 		= my_hall_motor[PID_TYPE_ID],
+	.pid[PID_TYPE_IQ] 		= my_hall_motor[PID_TYPE_IQ],
 };
 
 extern UART_HandleTypeDef huart3;
@@ -249,12 +256,11 @@ void foc_call_back(void *this)
 	param->adc_value[RESISTOR_U] = pRsSamp->currect[RESISTOR_U];
     param->adc_value[RESISTOR_V] = pRsSamp->currect[RESISTOR_V];
     param->adc_value[RESISTOR_W] = pRsSamp->currect[RESISTOR_W];
-	param->Id_out = pPid[PID_TYPE_ID].out;
-	param->Iq_out = pPid[PID_TYPE_IQ].out;
-	param->angle = pFOC->MAngle;
-
-	// param->Id = pFOC->id;
-    // param->Iq = pFOC->iq;
+	param->cur[PID_TYPE_ID] = pFOC->id;
+	param->cur[PID_TYPE_IQ] = pFOC->iq;
+	param->tar[PID_TYPE_ID] = pFOC->tar[PID_TYPE_ID];
+	param->tar[PID_TYPE_IQ] = pFOC->tar[PID_TYPE_IQ];
+	param->angle = pFOC->EAngle;
 
 	// param->Id_out = pFOC->idPID.out;
     // param->Iq_out = pFOC->iqPID.out;
@@ -282,7 +288,7 @@ void sensor_init_cb(void *this)
 void sensor_bus_read(void *this, uint16_t dev_addr, uint16_t mem_addr, uint8_t *data, uint16_t len)
 {
 	Sensor_t 	*pSensor = (Sensor_t *)this;
-	HAL_I2C_Mem_Read_DMA(pSensor->priv, dev_addr, mem_addr, I2C_MEMADD_SIZE_8BIT, data, len);
+	HAL_I2C_Mem_Read(pSensor->priv, dev_addr, mem_addr, I2C_MEMADD_SIZE_8BIT, data, len, 1);
 }
 
 /* init */
@@ -309,8 +315,8 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 	{
 		ADC_t ADC_cfg = adcDefaultCfg;
 		ADC_cfg.priv = adc_priv;
-		// if(!RsSamp_register(pFOC, &ADC_cfg, &RsLPFcDefaultCfg))
-		if(!RsSamp_register(pFOC, &ADC_cfg, NULL))
+		if(!RsSamp_register(pFOC, &ADC_cfg, &RsLPFcDefaultCfg))
+		// if(!RsSamp_register(pFOC, &ADC_cfg, NULL))
 		{
 			goto RsSamp_register_error;
 		}
@@ -332,7 +338,7 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 		goto PID_register_error;
 	}
 
-	if(!FOC_init(pFOC, foc_call_back, FOC_TYPE_SENLESS_OPEN))
+	if(!FOC_init(pFOC, foc_call_back, FOC_TYPE_SENUSE_CURRENT))
 	{
 		goto FOC_init_error;
 	}

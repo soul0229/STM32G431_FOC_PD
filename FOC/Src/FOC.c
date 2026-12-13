@@ -42,7 +42,8 @@ static void sensor_use_current_loop(void *this)
             return;
         }
     }
-    pSensor->getAngle(pSensor);
+    // pSensor->getAngle(pSensor);
+    pFOC->EAngle += 128;
 
     pFOC->ia = pRsSamp->currect[RESISTOR_U];
     pFOC->ib = pRsSamp->currect[RESISTOR_V];

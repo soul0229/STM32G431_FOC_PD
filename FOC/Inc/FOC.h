@@ -46,7 +46,8 @@ typedef struct
     uint16_t    MAngle;
     uint16_t    EAngle;        // 弧度
 
-
+    float       tar[PID_TYPE_NUM];
+    
     Svpwm_t     *pSvpwm;
     RsSamp_t    *pRsSamp;
     Sensor_t    *pSensor;

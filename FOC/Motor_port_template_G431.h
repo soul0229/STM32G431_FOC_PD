@@ -16,13 +16,9 @@
 typedef struct __attribute__((packed))
 {
 	uint16_t    header;
-    // float       Id;
-    // float       Iq;
-    // float       Id_out;
-    // float       Iq_out;
     uint16_t    angle;
-    float       Id_out;
-    float       Iq_out;
+    float       cur[PID_TYPE_NUM];
+    float       tar[PID_TYPE_NUM];
     uint16_t    adc_value[3];
     // uint16_t    hall_angle;
     // uint8_t     sector;
