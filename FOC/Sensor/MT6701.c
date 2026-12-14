@@ -1,6 +1,4 @@
 #include "MT6701.h"
-#include <stdbool.h>
-#include <stdint.h>
 
 #define MT6701_addr         0x6
 #define MT6701_data_h       0x03

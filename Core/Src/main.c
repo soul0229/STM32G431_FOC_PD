@@ -21,6 +21,7 @@
 #include "adc.h"
 #include "dma.h"
 #include "i2c.h"
+#include "stm32g4xx_hal_gpio.h"
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
@@ -170,23 +171,27 @@ void SystemClock_Config(void)
 /* USER CODE BEGIN 4 */
 void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) 
 {
-  // if(htim == FOC_motor[1]->pSensor->priv)
-  // {
-  //   uint8_t sector[1] = {HALL1_U_GPIO_Port->IDR & 0x7};
-  //   FOC_motor[1]->pSensor->update(FOC_motor[1]->pSensor, sector, 1);
+  if(htim == FOC_motor[1]->pSensor->priv)
+  {
+    uint8_t sector = 0;
+    sector |= (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) << 0);
+    sector |= (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_1) << 1);
+    sector |= (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_2) << 2);
 
-  //   // // if(htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)
-  //   //   param.speed = HAL_TIM_ReadCapturedValue(&htim2, TIM_CHANNEL_1);
-  //   // param.HallA[2] = HAL_GPIO_ReadPin(HALL1_U_GPIO_Port, HALL1_U_Pin);
-  //   // param.HallA[1] = HAL_GPIO_ReadPin(HALL1_V_GPIO_Port, HALL1_V_Pin);
-  //   // param.HallA[0] = HAL_GPIO_ReadPin(HALL1_W_GPIO_Port, HALL1_W_Pin);
-  // }
-  // else if(htim == &htim3)
-  // {
-  //   // param.HallB[2] = HAL_GPIO_ReadPin(HALL2_U_GPIO_Port, HALL2_U_Pin);
-  //   // param.HallB[1] = HAL_GPIO_ReadPin(HALL2_V_GPIO_Port, HALL2_V_Pin);
-  //   // param.HallB[0] = HAL_GPIO_ReadPin(HALL2_W_GPIO_Port, HALL2_W_Pin);
-  // }
+    FOC_motor[1]->pSensor->update(FOC_motor[1]->pSensor, &sector, HAL_TIM_ReadCapturedValue(&htim2, TIM_CHANNEL_1));
+
+    // if(htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)
+    //   param.speed = HAL_TIM_ReadCapturedValue(&htim2, TIM_CHANNEL_1);
+    // param.HallA[2] = HAL_GPIO_ReadPin(HALL1_U_GPIO_Port, HALL1_U_Pin);
+    // param.HallA[1] = HAL_GPIO_ReadPin(HALL1_V_GPIO_Port, HALL1_V_Pin);
+    // param.HallA[0] = HAL_GPIO_ReadPin(HALL1_W_GPIO_Port, HALL1_W_Pin);
+  }
+  else if(htim == &htim3)
+  {
+    // param.HallB[2] = HAL_GPIO_ReadPin(HALL2_U_GPIO_Port, HALL2_U_Pin);
+    // param.HallB[1] = HAL_GPIO_ReadPin(HALL2_V_GPIO_Port, HALL2_V_Pin);
+    // param.HallB[0] = HAL_GPIO_ReadPin(HALL2_W_GPIO_Port, HALL2_W_Pin);
+  }
 }
 
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)

@@ -1,6 +1,4 @@
 #include "ThreePhaseHall.h"
-#include <stdint.h>
-#include <stdlib.h>
 
 static const int8_t hall_dir_map[MAX_SECTOR][MAX_SECTOR] = 
 {
@@ -14,25 +12,21 @@ static const int8_t hall_dir_map[MAX_SECTOR][MAX_SECTOR] =
 
 static bool three_phase_hall_init(void *this)
 {
-	// Hall sensor initialization code
 	Sensor_t *pSensor 	= (Sensor_t *)this;
 	if(pSensor == NULL || pSensor->parent == NULL)
     {
         return false;
     }
 
-	// Initialize the sensor's private data if needed
-	pSensor->type 			= SENSOR_TYPE_HALL;
-	HallData_t *priv_data 	= malloc(sizeof(HallData_t) + pSensor->polePairs * sizeof(state_t)); // Example of allocating private data
+	HallData_t *priv_data 	= malloc(sizeof(HallData_t));
 	if (priv_data == NULL)
 	{
 		return false;
 	}
 	memset(priv_data, 0x00, sizeof(HallData_t));
-	priv_data->inc_value = FORCE_PULL;
-	priv_data->trans_state = (void*)&priv_data->state_value[0][1];
 
-	pSensor->priv_data = priv_data;
+	pSensor->type 			= SENSOR_TYPE_HALL;
+	pSensor->priv_data 		= priv_data;
 
 	if(pSensor->init_cb)
 	{
@@ -51,12 +45,17 @@ static bool three_phase_hall_get_angle(void *this)
 	HallData_t *data 	= pSensor->priv_data;
 	if(data->samp_cnt < SAMPLE_CNT)
 	{
-		pFOC->EAngle += data->inc_value;
+		if (data->samp_cnt < (SAMPLE_CNT >> 1)) 
+		{
+			pFOC->EAngle += FORCE_PULL;
+		}
+		else
+		{
+			pFOC->EAngle -= FORCE_PULL;
+		}
+		
 		return false;
 	}
-
-	// *pSensor->angle = data->trans_state[data->dir][data->sector] + data->sector_ofs;
-	// data->sector_ofs += data->inc_value;
 
 	pFOC->EAngle += data->inc_value;
 
@@ -65,31 +64,31 @@ static bool three_phase_hall_get_angle(void *this)
 
 static void three_phase_hall_update(void *this, void *priv, uint16_t speed)
 {
-	// Hall sensor initialization code
 	Sensor_t *pSensor 	= (Sensor_t *)this;
 	FOC_t *pFOC 		= pSensor->parent;
-	HallData_t *data 	= pSensor->priv_data;
+	HallData_t *priv_d 	= pSensor->priv_data;
 	Sector_t cur_sector = *(Sector_t*)priv;
 
-	data->dir 			= hall_dir_map[data->sector][cur_sector];
-	data->sector 		= cur_sector;
-	data->sector_ofs 	= 0;
+	priv_d->dir 		= hall_dir_map[priv_d->sector][cur_sector];
+	priv_d->sector 		= cur_sector;
+	uint16_t *dir_data 	= priv_d->trans_state[priv_d->dir];
 
-	// if(data->samp_cnt < SAMPLE_CNT)
+	if(priv_d->samp_cnt < SAMPLE_CNT)
 	{
-		// uint8_t value = 2;
-		// if(data->trans_state[data->dir][cur_sector] == 0)
-		// {
-		// 	value = 1;
-		// }
-		// data->trans_state[data->dir][cur_sector] += (*pSensor->angle);
-		// data->trans_state[data->dir][cur_sector] /= value;
-		data->trans_state[0][data->dir][cur_sector] = pFOC->EAngle;
-		data->samp_cnt++;
+		if(dir_data[cur_sector] != 0)
+		{
+			dir_data[cur_sector] = (uint16_t)((dir_data[cur_sector] + (uint32_t)pFOC->EAngle) / 2);
+		}
+		else
+		{
+			dir_data[cur_sector] = (uint16_t)pFOC->EAngle;
+		}
+
+		priv_d->samp_cnt++;
 		return;
 	}
 
-	// data->inc_value = (data->inc_value + speed) / 2;
+	priv_d->inc_value = (priv_d->inc_value + speed) / 2;
 }
 
 const Sensor_t sensor_three_hall = 

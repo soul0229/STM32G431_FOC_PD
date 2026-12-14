@@ -1,7 +1,6 @@
 #ifndef __MT6701_H__
 #define __MT6701_H__
 #include "FocCommon.h"
-#include <stdint.h>
 
 #define MT6701_INIT_AGV_CNT     (4096)
 typedef struct

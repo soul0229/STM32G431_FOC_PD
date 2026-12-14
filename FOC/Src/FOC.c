@@ -1,16 +1,5 @@
 #include "FocCommon.h"
 
-static void sensor_less_open_loop(void *this)
-{
-    FOC_t *pFOC         = (FOC_t *)this;
-    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-
-    pFOC->EAngle += 128;
-
-    pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
-    pPidCtrl->pid[PID_TYPE_IQ].out = 1.2f;
-}
-
 static void sensor_use_open(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
@@ -42,7 +31,49 @@ static void sensor_use_current_loop(void *this)
             return;
         }
     }
-    // pSensor->getAngle(pSensor);
+    pSensor->getAngle(pSensor);
+
+    pFOC->ia = pRsSamp->currect[RESISTOR_U];
+    pFOC->ib = pRsSamp->currect[RESISTOR_V];
+    pFOC->ic = pRsSamp->currect[RESISTOR_W];
+
+    pFOC->ClarkeTransform(pFOC);
+    pFOC->ParkTransform(pFOC);
+
+    pFOC->id = pFOC->id * pRsSamp->toAmpere;
+    pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
+
+    pPidCtrl->calc(pPidCtrl, PID_TYPE_ID, pFOC->id);
+    pPidCtrl->calc(pPidCtrl, PID_TYPE_IQ, pFOC->iq);
+}
+
+static void sensor_less_open_force(void *this)
+{
+    FOC_t *pFOC         = (FOC_t *)this;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
+
+    pFOC->EAngle += 128;
+
+    pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
+    pPidCtrl->pid[PID_TYPE_IQ].out = 1.2f;
+}
+
+static void sensor_less_current_force(void *this)
+{
+    FOC_t *pFOC = (FOC_t *)this;
+    pFOC->EAngle += 64;
+
+    RsSamp_t *pRsSamp   = pFOC->pRsSamp;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
+
+    if(pRsSamp)
+    {
+        if(!pRsSamp->getAmpere(pRsSamp))
+        {
+            return;
+        }
+    }
+
     pFOC->EAngle += 128;
 
     pFOC->ia = pRsSamp->currect[RESISTOR_U];
@@ -60,12 +91,12 @@ static void sensor_use_current_loop(void *this)
 }
 
 
-
 static void (*const pross_type[FOC_TYPE_MAX])(void *this) =
 {
-    [FOC_TYPE_SENUSE_OPEN]      = sensor_use_open,
-    [FOC_TYPE_SENUSE_CURRENT]   = sensor_use_current_loop,
-    [FOC_TYPE_SENLESS_OPEN]     = sensor_less_open_loop,
+    [FOC_TYPE_SENUSE_OPEN]              = sensor_use_open,
+    [FOC_TYPE_SENUSE_CURRENT]           = sensor_use_current_loop,
+    [FOC_TYPE_SENLESS_OPEN_FORCE]       = sensor_less_open_force,
+    [FOC_TYPE_SENLESS_CURRENT_FORCE]    = sensor_less_current_force,
 };
 
 

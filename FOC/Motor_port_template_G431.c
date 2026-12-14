@@ -248,8 +248,6 @@ void foc_call_back(void *this)
 	FOC_t *pFOC = this;
 	// // Svpwm_t *pSvpwm     = pFOC->pSvpwm;
     RsSamp_t *pRsSamp   = pFOC->pRsSamp;
-	PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-	pid_t *pPid         = pPidCtrl->pid;
     // Sensor_t *pSensor   = pFOC->pSensor;
 	// HallData_t 	*data 	= pSensor->priv_data;
 
@@ -338,7 +336,7 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 		goto PID_register_error;
 	}
 
-	if(!FOC_init(pFOC, foc_call_back, FOC_TYPE_SENUSE_CURRENT))
+	if(!FOC_init(pFOC, foc_call_back, FOC_TYPE_SENLESS_CURRENT_FORCE))
 	{
 		goto FOC_init_error;
 	}
