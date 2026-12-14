@@ -1,7 +1,5 @@
 #include "FocCommon.h"
 
-static const uint8_t sector_judg[MAX_SECTOR] = {0, SECTOR_5, SECTOR_3, SECTOR_4, SECTOR_1, SECTOR_6, SECTOR_2, 0};
-
 static bool SvpwmInit(void *this)
 {
     Svpwm_t *pSvpwm = this;
@@ -22,7 +20,9 @@ static bool SvpwmInit(void *this)
 static void SvpwmSectorJudgment(void *this)
 {
     Svpwm_t *pSvpwm = this;
+    const uint8_t sector_judg[MAX_SECTOR] = {0, SECTOR_5, SECTOR_3, SECTOR_4, SECTOR_1, SECTOR_6, SECTOR_2, 0};
     uint32_t *U = (uint32_t *)&pSvpwm->u1;
+    
     float u_alpha_sqrt3_2   = pSvpwm->u_alpha * FLOAT_SQRT3_2;
     float u_beta            = pSvpwm->u_beta;
     float u_beta_2          = u_beta / 2;
@@ -120,7 +120,7 @@ static void (*const sector_process[MAX_SECTOR])(Svpwm_t *, uint16_t *) =
     [SECTOR_INVALID_7]  = svpwm_sector_valid_process,
 };
 
-static void GetVectorDuration(void *this)
+static void SvpwmGetVectorTime(void *this)
 {
     Svpwm_t *pSvpwm = this;
     sector_process[pSvpwm->sector](pSvpwm, pSvpwm->phasePWM);
@@ -161,7 +161,7 @@ bool Svpwm_register(FOC_t *pFOC, const PWM_t *pPWM)
 
     pSvpwm->init            = SvpwmInit,
     pSvpwm->sectorJudgment  = SvpwmSectorJudgment,
-    pSvpwm->vectorTime      = GetVectorDuration,
+    pSvpwm->vectorTime      = SvpwmGetVectorTime,
     pSvpwm->generate        = SvpwmGenerate,
 
     pFOC->pSvpwm = pSvpwm;

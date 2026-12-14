@@ -18,8 +18,6 @@ static void sensor_use_open(void *this)
 static void sensor_use_current_loop(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
-    pFOC->EAngle += 64;
-
     RsSamp_t *pRsSamp   = pFOC->pRsSamp;
     Sensor_t *pSensor   = pFOC->pSensor;
     PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
