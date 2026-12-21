@@ -105,8 +105,8 @@ int main(void)
   MX_I2C1_Init();
   MX_USART3_UART_Init();
   /* USER CODE BEGIN 2 */
-  FOC_motor[0] = motor_init(&htim1, &hadc1, NULL);
-  FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2);
+  // FOC_motor[0] = motor_init(&htim1, &hadc1, NULL, FOC_TYPE_SENLESS_CURRENT_FORCE);
+  FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2, FOC_TYPE_SENUSE_SPEED);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -173,18 +173,12 @@ void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
 {
   if(htim == FOC_motor[1]->pSensor->priv)
   {
-    uint8_t sector = 0;
+    Sector_t sector = SECTOR_INVALID_0;
     sector |= (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) << 0);
     sector |= (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_1) << 1);
     sector |= (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_2) << 2);
 
     FOC_motor[1]->pSensor->update(FOC_motor[1]->pSensor, &sector, HAL_TIM_ReadCapturedValue(&htim2, TIM_CHANNEL_1));
-
-    // if(htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)
-    //   param.speed = HAL_TIM_ReadCapturedValue(&htim2, TIM_CHANNEL_1);
-    // param.HallA[2] = HAL_GPIO_ReadPin(HALL1_U_GPIO_Port, HALL1_U_Pin);
-    // param.HallA[1] = HAL_GPIO_ReadPin(HALL1_V_GPIO_Port, HALL1_V_Pin);
-    // param.HallA[0] = HAL_GPIO_ReadPin(HALL1_W_GPIO_Port, HALL1_W_Pin);
   }
   else if(htim == &htim3)
   {
@@ -211,7 +205,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 
   if(GPIO_Pin == KEY0_Pin)
   {
-    FOC_motor[1]->tar[PID_TYPE_ID] -= 0.25;
+    FOC_motor[1]->tar[PID_TYPE_SPEED] -= 100.0f;
   }
   else if(GPIO_Pin == KEY1_Pin)
   {
@@ -219,7 +213,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 	}
   else if(GPIO_Pin == KEY2_Pin)
   {
-    FOC_motor[1]->tar[PID_TYPE_ID] += 0.25;
+    FOC_motor[1]->tar[PID_TYPE_SPEED] += 100.0f;
   }
 }
 /* USER CODE END 4 */

@@ -25,11 +25,11 @@ typedef struct
     SensorType_t    type;
     uint8_t         polePairs;
     bool            (*init)(void *this);
-    void            (*init_cb)(void *this);    
+    bool            (*init_cb)(void *this);    
     bool            (*getAngle)(void *this);
     union
     {
-        void        (*update)(void *this, void *priv, uint16_t);
+        void        (*update)(void *this, void *priv, uint32_t);
         void        (*bus_read)(void *this, uint16_t dev_addr, uint16_t mem_addr, uint8_t *data, uint16_t len);
     };
     void            *priv_data;

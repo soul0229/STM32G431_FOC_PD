@@ -15,21 +15,29 @@ static void sensor_use_open(void *this)
     pPidCtrl->pid[PID_TYPE_IQ].out = 0.0f;
 }
 
-static void sensor_use_current_loop(void *this)
+static bool sensor_angle_ready(FOC_t *pFOC)
 {
-    FOC_t *pFOC = (FOC_t *)this;
-    RsSamp_t *pRsSamp   = pFOC->pRsSamp;
     Sensor_t *pSensor   = pFOC->pSensor;
     PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
 
-    if(pRsSamp)
+    if(!pSensor->getAngle(pSensor))
     {
-        if(!pRsSamp->getAmpere(pRsSamp))
+        if(pSensor->type == SENSOR_TYPE_HALL)
         {
-            return;
+            /* hall self learning: open loop voltage vector pulls the rotor along the forced angle */
+            pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
+            pPidCtrl->pid[PID_TYPE_IQ].out = 1.2f;
         }
+        return false;
     }
-    pSensor->getAngle(pSensor);
+
+    return true;
+}
+
+static void current_loop_calc(FOC_t *pFOC)
+{
+    RsSamp_t *pRsSamp   = pFOC->pRsSamp;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
 
     pFOC->ia = pRsSamp->currect[RESISTOR_U];
     pFOC->ib = pRsSamp->currect[RESISTOR_V];
@@ -43,6 +51,48 @@ static void sensor_use_current_loop(void *this)
 
     pPidCtrl->calc(pPidCtrl, PID_TYPE_ID, pFOC->id);
     pPidCtrl->calc(pPidCtrl, PID_TYPE_IQ, pFOC->iq);
+}
+
+static void sensor_use_current_loop(void *this)
+{
+    FOC_t *pFOC = (FOC_t *)this;
+    RsSamp_t *pRsSamp = pFOC->pRsSamp;
+
+    if(pRsSamp)
+    {
+        if(!pRsSamp->getAmpere(pRsSamp))
+        {
+            return;
+        }
+    }
+    if(!sensor_angle_ready(pFOC))
+    {
+        return;
+    }
+
+    current_loop_calc(pFOC);
+}
+
+static void sensor_use_speed_loop(void *this)
+{
+    FOC_t *pFOC = (FOC_t *)this;
+    RsSamp_t *pRsSamp   = pFOC->pRsSamp;
+    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
+
+    if(!pRsSamp->getAmpere(pRsSamp))
+    {
+        return;
+    }
+    if(!sensor_angle_ready(pFOC))
+    {
+        return;
+    }
+
+    /* speed loop output is the Iq target of the inner current loop */
+    pPidCtrl->calc(pPidCtrl, PID_TYPE_SPEED, pFOC->speed);
+    pFOC->tar[PID_TYPE_IQ] = pPidCtrl->pid[PID_TYPE_SPEED].out;
+
+    current_loop_calc(pFOC);
 }
 
 static void sensor_less_open_force(void *this)
@@ -93,6 +143,7 @@ static void (*const pross_type[FOC_TYPE_MAX])(void *this) =
 {
     [FOC_TYPE_SENUSE_OPEN]              = sensor_use_open,
     [FOC_TYPE_SENUSE_CURRENT]           = sensor_use_current_loop,
+    [FOC_TYPE_SENUSE_SPEED]             = sensor_use_speed_loop,
     [FOC_TYPE_SENLESS_OPEN_FORCE]       = sensor_less_open_force,
     [FOC_TYPE_SENLESS_CURRENT_FORCE]    = sensor_less_current_force,
 };

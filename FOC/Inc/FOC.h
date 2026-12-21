@@ -43,9 +43,10 @@ typedef struct
 
     float       iq;
     float       id;
-    
-    uint16_t    MAngle;
-    uint16_t    EAngle;        // 弧度
+    float       speed;         // 机械转速 rpm
+
+    uint16_t    MAngle;        // 机械角度 0~360度
+    uint16_t    EAngle;        // 电角度 0~360度
 
     float       tar[PID_TYPE_NUM];
     

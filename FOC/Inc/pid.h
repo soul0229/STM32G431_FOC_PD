@@ -7,6 +7,7 @@ typedef enum
 {
     PID_TYPE_ID,
     PID_TYPE_IQ,
+    PID_TYPE_SPEED,
     PID_TYPE_NUM
 } PID_type_t;
 

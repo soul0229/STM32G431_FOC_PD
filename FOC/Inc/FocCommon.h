@@ -20,6 +20,8 @@
 #define FLOAT_SQRT3_2 			0.866025404f
 #define FLOAT_SQRT3_3 			0.577350269f
 
+#define FOC_FREQ_HZ			20000.0f
+
 bool Sensor_register(FOC_t *pFOC, const Sensor_t *pSensor, void *priv);
 bool Sensor_unregister(FOC_t *pFOC);
 

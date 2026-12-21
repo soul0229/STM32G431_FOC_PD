@@ -8,7 +8,9 @@
 const pid_t my_hall_motor[PID_TYPE_NUM] = 
 {
 	[PID_TYPE_ID] = {.kp = 1.5f, .ki = 0.30f, .kd = 1.800f, .integral_limit = 5.0f, .output_limit = 5.0f},
-	[PID_TYPE_IQ] = {.kp = 1.5f, .ki = 0.80f, .kd = 0.800f, .integral_limit = 5.0f, .output_limit = 5.0f}
+	[PID_TYPE_IQ] = {.kp = 1.5f, .ki = 0.80f, .kd = 0.800f, .integral_limit = 5.0f, .output_limit = 5.0f},
+	/* speed loop: feedback rpm, output is the Iq target (A) */
+	[PID_TYPE_SPEED] = {.kp = 0.001f, .ki = 0.000005f, .kd = 0.0f, .integral_limit = 200000.0f, .output_limit = 1.5f}
 };
 
 /* pwm */
@@ -19,10 +21,6 @@ static void SetTIMxUVWIChannelHighLeaveTimePWM(void *priv, uint16_t *time)
 	htim->Instance->CCR2 = time[PHASE_V];
 	htim->Instance->CCR3 = time[PHASE_W];
 	htim->Instance->CCR4 = time[PHASE_INT];
-    // __HAL_TIM_SET_COMPARE(htim, TIM_CHANNEL_1, time[PHASE_U]);
-	// __HAL_TIM_SET_COMPARE(htim, TIM_CHANNEL_2, time[PHASE_V]);
-	// __HAL_TIM_SET_COMPARE(htim, TIM_CHANNEL_3, time[PHASE_W]);
-	// __HAL_TIM_SET_COMPARE(htim, TIM_CHANNEL_4, time[PHASE_INT]);
 }
 
 static void TimerxChannel4ITEnable(void *priv, bool isEnable)
@@ -235,6 +233,7 @@ const PidCtrl_t pidCtrlDefault =
 	.calc 					= PID_calc,
 	.pid[PID_TYPE_ID] 		= my_hall_motor[PID_TYPE_ID],
 	.pid[PID_TYPE_IQ] 		= my_hall_motor[PID_TYPE_IQ],
+	.pid[PID_TYPE_SPEED] 	= my_hall_motor[PID_TYPE_SPEED],
 };
 
 extern UART_HandleTypeDef huart3;
@@ -256,8 +255,10 @@ void foc_call_back(void *this)
     param->adc_value[RESISTOR_W] = pRsSamp->currect[RESISTOR_W];
 	param->cur[PID_TYPE_ID] = pFOC->id;
 	param->cur[PID_TYPE_IQ] = pFOC->iq;
+	param->cur[PID_TYPE_SPEED] = pFOC->speed;
 	param->tar[PID_TYPE_ID] = pFOC->tar[PID_TYPE_ID];
 	param->tar[PID_TYPE_IQ] = pFOC->tar[PID_TYPE_IQ];
+	param->tar[PID_TYPE_SPEED] = pFOC->tar[PID_TYPE_SPEED];
 	param->angle = pFOC->EAngle;
 
 	// param->Id_out = pFOC->idPID.out;
@@ -277,20 +278,25 @@ void foc_call_back(void *this)
 
 /* sensor */
 /* three hall */
-void sensor_init_cb(void *this)
+static bool sensor_init_cb(void *this)
 {
 	Sensor_t 	*pSensor = (Sensor_t *)this;
+	if(pSensor->type != SENSOR_TYPE_HALL)
+	{
+		return false;
+	}
 	HAL_TIMEx_HallSensor_Start_IT(pSensor->priv);
+	return true;
 }
 /* bus read sensor */
-void sensor_bus_read(void *this, uint16_t dev_addr, uint16_t mem_addr, uint8_t *data, uint16_t len)
+static void sensor_bus_read(void *this, uint16_t dev_addr, uint16_t mem_addr, uint8_t *data, uint16_t len)
 {
 	Sensor_t 	*pSensor = (Sensor_t *)this;
 	HAL_I2C_Mem_Read(pSensor->priv, dev_addr, mem_addr, I2C_MEMADD_SIZE_8BIT, data, len, 1);
 }
 
 /* init */
-FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
+FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv, Foc_type_t type)
 {
 	FOC_t *pFOC = (FOC_t*)malloc(sizeof(FOC_t));
 	if(pFOC == NULL)
@@ -314,7 +320,6 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 		ADC_t ADC_cfg = adcDefaultCfg;
 		ADC_cfg.priv = adc_priv;
 		if(!RsSamp_register(pFOC, &ADC_cfg, &RsLPFcDefaultCfg))
-		// if(!RsSamp_register(pFOC, &ADC_cfg, NULL))
 		{
 			goto RsSamp_register_error;
 		}
@@ -322,9 +327,9 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 
 	if(sensor_priv != NULL)
 	{
-		Sensor_t sensor_cfg = sensor_mt6701;
-		sensor_cfg.priv = sensor_priv;
-		sensor_cfg.bus_read = sensor_bus_read;
+		Sensor_t sensor_cfg = sensor_three_hall;
+		sensor_cfg.priv 	= sensor_priv;
+		sensor_cfg.init_cb 	= sensor_init_cb;
 		if(!Sensor_register(pFOC, &sensor_cfg, sensor_priv))
 		{
 			goto Sensor_register_error;
@@ -336,7 +341,7 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv)
 		goto PID_register_error;
 	}
 
-	if(!FOC_init(pFOC, foc_call_back, FOC_TYPE_SENLESS_CURRENT_FORCE))
+	if(!FOC_init(pFOC, foc_call_back, type))
 	{
 		goto FOC_init_error;
 	}
