@@ -281,22 +281,21 @@ void foc_call_back(void *this)
 static bool sensor_init_cb(void *this)
 {
 	Sensor_t 	*pSensor = (Sensor_t *)this;
-	if(pSensor->type != SENSOR_TYPE_HALL)
+	if(pSensor->type == SENSOR_TYPE_HALL)
 	{
-		return false;
+		HAL_TIMEx_HallSensor_Start_IT((TIM_HandleTypeDef *)pSensor->priv);
+		return true;
 	}
-	HAL_TIMEx_HallSensor_Start_IT(pSensor->priv);
-	return true;
-}
-/* bus read sensor */
-static void sensor_bus_read(void *this, uint16_t dev_addr, uint16_t mem_addr, uint8_t *data, uint16_t len)
-{
-	Sensor_t 	*pSensor = (Sensor_t *)this;
-	HAL_I2C_Mem_Read(pSensor->priv, dev_addr, mem_addr, I2C_MEMADD_SIZE_8BIT, data, len, 1);
+	if(pSensor->type == SENSOR_TYPE_ABZ)
+	{
+		HAL_TIM_Encoder_Start((TIM_HandleTypeDef *)pSensor->priv, TIM_CHANNEL_ALL);
+		return true;
+	}
+	return false;
 }
 
 /* init */
-FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv, Foc_type_t type)
+FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv, Foc_type_t type, SensorParam_t *sensor_param)
 {
 	FOC_t *pFOC = (FOC_t*)malloc(sizeof(FOC_t));
 	if(pFOC == NULL)
@@ -327,13 +326,11 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv, Foc_type_t 
 
 	if(sensor_priv != NULL)
 	{
-		Sensor_t sensor_cfg = sensor_three_hall;
-		sensor_cfg.priv 	= sensor_priv;
-		sensor_cfg.init_cb 	= sensor_init_cb;
-		if(!Sensor_register(pFOC, &sensor_cfg, sensor_priv))
+		sensor_param->init_cb = sensor_init_cb;
+		if(!Sensor_register(pFOC, sensor_priv, sensor_param))
 		{
 			goto Sensor_register_error;
-		}
+		}		
 	}
 
 	if(!PID_register(pFOC, &pidCtrlDefault))

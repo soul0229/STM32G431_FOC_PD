@@ -69,6 +69,13 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
     FOC::FOC
 )
 
+# keep every sensor const descriptor in the .sensor linker section
+target_link_options(${CMAKE_PROJECT_NAME} PRIVATE
+    -Wl,--whole-archive
+    $<TARGET_FILE:FOC>
+    -Wl,--no-whole-archive
+)
+
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_OBJCOPY} -O ihex
         $<TARGET_FILE:${CMAKE_PROJECT_NAME}>

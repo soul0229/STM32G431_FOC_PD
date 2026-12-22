@@ -105,8 +105,9 @@ int main(void)
   MX_I2C1_Init();
   MX_USART3_UART_Init();
   /* USER CODE BEGIN 2 */
-  // FOC_motor[0] = motor_init(&htim1, &hadc1, NULL, FOC_TYPE_SENLESS_CURRENT_FORCE);
-  FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2, FOC_TYPE_SENUSE_SPEED);
+  static SensorParam_t hall_param = { .type = SENSOR_TYPE_HALL, .polePairs = 6, .TimFreq = 168000000u };
+  // FOC_motor[0] = motor_init(&htim1, &hadc1, NULL, FOC_TYPE_SENLESS_CURRENT_FORCE, SENSOR_TYPE_MAX, NULL);
+  FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2, FOC_TYPE_SENUSE_SPEED, &hall_param);
   /* USER CODE END 2 */
 
   /* Infinite loop */

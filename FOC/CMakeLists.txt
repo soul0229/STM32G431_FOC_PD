@@ -14,6 +14,7 @@ set(FOC_SOURCES
     Src/Svpwm.c
     Src/pid.c
     Sensor/ThreePhaseHall.c
+    Sensor/AbzEncoder.c
     Sensor/MT6701.c
 )
 

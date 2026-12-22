@@ -1,26 +1,55 @@
 #include "FocCommon.h"
 
-bool Sensor_register(FOC_t *pFOC, const Sensor_t *pSensor, void *priv)
+extern const SensorOpts_t __sensor_start[];
+extern const SensorOpts_t __sensor_end[];
+
+static const SensorOpts_t *sensor_find(SensorType_t type)
 {
-	if(pFOC == NULL || pSensor == NULL)
+	uint32_t count = ((uint32_t)__sensor_end - (uint32_t)__sensor_start) / sizeof(SensorOpts_t);
+	for(uint32_t i = 0; i < count; i++)
 	{
-		return false;
+		if(__sensor_start[i].type == type)
+		{
+			return &__sensor_start[i];
+		}
 	}
-	if(!pSensor->getAngle || !pSensor->init || !pSensor->update)
+	return NULL;
+}
+
+bool Sensor_register(FOC_t *pFOC, void *priv, SensorParam_t *param)
+{
+	if(pFOC == NULL || param == NULL)
 	{
 		return false;
 	}
 
-	pFOC->pSensor = (Sensor_t*)malloc(sizeof(Sensor_t));
-	if(pFOC->pSensor == NULL)
+	const SensorOpts_t *pOpts = sensor_find(param->type);
+	if(pOpts == NULL)
 	{
 		return false;
 	}
 
-	*pFOC->pSensor 			= *pSensor;
-	pFOC->pSensor->parent 	= pFOC;
-	pFOC->pSensor->priv 	= priv;
-	return true; // Sensor registered successfully
+	Sensor_t *pSensor = (Sensor_t *)malloc(sizeof(Sensor_t));
+	if(pSensor == NULL)
+	{
+		return false;
+	}
+	memset(pSensor, 0x00, sizeof(Sensor_t));
+
+	pSensor->param = (SensorParam_t *)malloc(sizeof(SensorParam_t));
+	if(pSensor->param == NULL)
+	{
+		return false;
+	}
+	memset(pSensor->param, 0x00, sizeof(SensorParam_t));
+
+	*((SensorOpts_t *)pSensor) 	= *pOpts; // Copy the SensorOpts_t structure to the allocated memory
+	*(pSensor->param) 			= *param;
+	pSensor->priv 				= priv;
+	pSensor->parent 			= pFOC;
+
+	pFOC->pSensor 				= pSensor;
+	return true;
 }
 
 bool Sensor_unregister(FOC_t *pFOC)
@@ -38,6 +67,13 @@ bool Sensor_unregister(FOC_t *pFOC)
 			free(pSensor->priv_data);
 			pSensor->priv_data = NULL;
 		}
+
+		if(pSensor->param)
+		{
+			free(pSensor->param);
+			pSensor->param = NULL;
+		}
+
 		free(pFOC->pSensor);
 		pFOC->pSensor = NULL;
 	}

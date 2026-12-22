@@ -22,7 +22,7 @@
 
 #define FOC_FREQ_HZ			20000.0f
 
-bool Sensor_register(FOC_t *pFOC, const Sensor_t *pSensor, void *priv);
+bool Sensor_register(FOC_t *pFOC, void *priv, SensorParam_t *param);
 bool Sensor_unregister(FOC_t *pFOC);
 
 bool Svpwm_register(FOC_t *pFOC, const PWM_t *pPWM_opts);

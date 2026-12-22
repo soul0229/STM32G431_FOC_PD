@@ -27,6 +27,6 @@ typedef struct __attribute__((packed))
 } FocParam_t;
 
 
-FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv, Foc_type_t type);
+FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv, Foc_type_t type, SensorParam_t *sensor_param);
 
 #endif

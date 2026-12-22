@@ -12,8 +12,9 @@ static const int8_t hall_dir_map[MAX_SECTOR][MAX_SECTOR] =
 
 static bool three_phase_hall_init(void *this)
 {
-	Sensor_t *pSensor 	= (Sensor_t *)this;
-	if(pSensor == NULL || pSensor->parent == NULL)
+	Sensor_t *pSensor 		= (Sensor_t *)this;
+	SensorParam_t *param 	= pSensor->param;
+	if(pSensor == NULL || pSensor->priv== NULL || pSensor->parent == NULL)
     {
         return false;
     }
@@ -23,17 +24,17 @@ static bool three_phase_hall_init(void *this)
 	{
 		return false;
 	}
-	memset(priv_data, 0x00, sizeof(HallData_t));
+	memset(priv_data, 0x00, sizeof(HallData_t) + sizeof(trans_data_t));
 
 	pSensor->type 			= SENSOR_TYPE_HALL;
-	priv_data->trans_state 	= &priv_data->trans_data[0].data[DIR_INVALID];
+	priv_data->trans_state 	= &priv_data->trans_data[0].data[DIR_FORWARD];
 	pSensor->priv_data 		= priv_data;
 
-	if(!pSensor->init_cb)
+	if(!param->init_cb)
 	{
 		return false;
 	}
-	return pSensor->init_cb(pSensor);
+	return param->init_cb(pSensor);
 }
 
 
@@ -102,10 +103,10 @@ static void three_phase_hall_update(void *this, void *priv, uint32_t speed)
 	/* speed is the hall timer ticks of one 60 degree electrical sector */
 	if(speed)
 	{
-		uint32_t inc = (uint32_t)HALL_SECTOR_ANGLE * (uint32_t)(HALL_TIMER_CLK_HZ / FOC_FREQ_HZ) / speed;
+		uint32_t inc = (uint32_t)HALL_SECTOR_ANGLE * (uint32_t)(pSensor->param->TimFreq / FOC_FREQ_HZ) / speed;
 		priv_d->inc_value = (uint16_t)((priv_d->inc_value + inc) / 2);
 
-		float rpm = 10.0f * (float)HALL_TIMER_CLK_HZ / ((float)speed * pSensor->polePairs);
+		float rpm = 10.0f * (float)pSensor->param->TimFreq / ((float)speed * pSensor->param->polePairs);
 		priv_d->speed_rpm = (priv_d->speed_rpm + rpm) * 0.5f;
 	}
 
@@ -120,11 +121,12 @@ static void three_phase_hall_update(void *this, void *priv, uint32_t speed)
 	}
 }
 
-const Sensor_t sensor_three_hall = 
+SENSOR_FUNC(sensor_three_hall) = 
 {
+	.type		= SENSOR_TYPE_HALL,
 	.init		= three_phase_hall_init,
+	.getAngle	= three_phase_hall_get_angle,
 	.update		= three_phase_hall_update,
-	.getAngle 	= three_phase_hall_get_angle,
-	.polePairs	= 6
 };
+
 

@@ -2,11 +2,10 @@
 #define __THREE_PHASE_HALL_H__
 #include "FocCommon.h"
 
-#define SAMPLE_CNT		(600)
-#define FORCE_PULL		((uint16_t)64)
+#define SAMPLE_CNT			(600)
+#define FORCE_PULL			((uint16_t)64)
 
 #define HALL_SECTOR_ANGLE	((uint16_t)(65536u / 6u))
-#define HALL_TIMER_CLK_HZ	(168000000u)
 #define HALL_STALL_CNT		(200)
 
 typedef struct
@@ -26,7 +25,5 @@ typedef struct
 	Direction_t 	dir;
 	trans_data_t 	trans_data[0];
 } HallData_t;
-
-extern const Sensor_t sensor_three_hall;
 
 #endif
