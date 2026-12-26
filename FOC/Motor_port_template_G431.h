@@ -17,12 +17,13 @@ typedef struct __attribute__((packed))
 {
 	uint16_t    header;
     uint16_t    angle;
-    float       cur[PID_TYPE_NUM];
-    float       tar[PID_TYPE_NUM];
-    uint16_t    adc_value[3];
+    // float       cur[PID_TYPE_NUM];
+    // float       tar[PID_TYPE_NUM];
+    // uint16_t    adc_value[3];
     // uint16_t    hall_angle;
-    // uint8_t     sector;
-    // int8_t      dir;
+    uint32_t    speed;
+    uint8_t     sector;
+    int8_t      dir;
     uint16_t    tail;
 } FocParam_t;
 

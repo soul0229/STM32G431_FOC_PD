@@ -3,16 +3,9 @@
 static void sensor_use_current_loop(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
-    RsSamp_t *pRsSamp = pFOC->pRsSamp;
+    Sensor_t *pSensor = pFOC->pSensor;
 
-    if(pRsSamp)
-    {
-        if(!pRsSamp->getAmpere(pRsSamp))
-        {
-            return;
-        }
-    }
-    if(!foc_sensor_angle_ready(pFOC))
+    if(!pSensor->getAngle(pSensor))
     {
         return;
     }

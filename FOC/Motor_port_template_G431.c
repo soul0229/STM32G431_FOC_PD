@@ -246,20 +246,24 @@ void foc_call_back(void *this)
 	static uint32_t counter = 0;
 	FOC_t *pFOC = this;
 	// // Svpwm_t *pSvpwm     = pFOC->pSvpwm;
-    RsSamp_t *pRsSamp   = pFOC->pRsSamp;
-    // Sensor_t *pSensor   = pFOC->pSensor;
-	// HallData_t 	*data 	= pSensor->priv_data;
+    // RsSamp_t *pRsSamp   = pFOC->pRsSamp;
+    Sensor_t *pSensor   = pFOC->pSensor;
+	HallData_t 	*data 	= pSensor->priv_data;
 
-	param->adc_value[RESISTOR_U] = pRsSamp->currect[RESISTOR_U];
-    param->adc_value[RESISTOR_V] = pRsSamp->currect[RESISTOR_V];
-    param->adc_value[RESISTOR_W] = pRsSamp->currect[RESISTOR_W];
-	param->cur[PID_TYPE_ID] = pFOC->id;
-	param->cur[PID_TYPE_IQ] = pFOC->iq;
-	param->cur[PID_TYPE_SPEED] = pFOC->speed;
-	param->tar[PID_TYPE_ID] = pFOC->tar[PID_TYPE_ID];
-	param->tar[PID_TYPE_IQ] = pFOC->tar[PID_TYPE_IQ];
-	param->tar[PID_TYPE_SPEED] = pFOC->tar[PID_TYPE_SPEED];
+	// param->adc_value[RESISTOR_U] = pRsSamp->currect[RESISTOR_U];
+    // param->adc_value[RESISTOR_V] = pRsSamp->currect[RESISTOR_V];
+    // param->adc_value[RESISTOR_W] = pRsSamp->currect[RESISTOR_W];
+	// param->cur[PID_TYPE_ID] = pFOC->id;
+	// param->cur[PID_TYPE_IQ] = pFOC->iq;
+	// param->cur[PID_TYPE_SPEED] = pFOC->speed;
+	// param->tar[PID_TYPE_ID] = pFOC->tar[PID_TYPE_ID];
+	// param->tar[PID_TYPE_IQ] = pFOC->tar[PID_TYPE_IQ];
+	// param->tar[PID_TYPE_SPEED] = pFOC->tar[PID_TYPE_SPEED];
 	param->angle = pFOC->EAngle;
+	param->sector = data->sector;
+	param->dir = data->dir;
+	param->speed = data->speed;
+
 
 	// param->Id_out = pFOC->idPID.out;
     // param->Iq_out = pFOC->iqPID.out;

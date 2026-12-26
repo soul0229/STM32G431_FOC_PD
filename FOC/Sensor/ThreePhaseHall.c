@@ -27,7 +27,7 @@ static bool three_phase_hall_init(void *this)
 	memset(priv_data, 0x00, sizeof(HallData_t) + sizeof(trans_data_t));
 
 	pSensor->type 			= SENSOR_TYPE_HALL;
-	priv_data->trans_state 	= &priv_data->trans_data[0].data[DIR_FORWARD];
+	priv_data->trans_state 	= &priv_data->trans_data[0].data[DIR_INVALID];
 	pSensor->priv_data 		= priv_data;
 
 	if(!param->init_cb)
@@ -42,12 +42,15 @@ static bool three_phase_hall_get_angle(void *this)
 {
 	Sensor_t *pSensor 	= (Sensor_t *)this;
 	FOC_t *pFOC 		= pSensor->parent;
-	HallData_t *data 	= pSensor->priv_data;
-	if(data->samp_cnt < SAMPLE_CNT)
+	PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
+	HallData_t *priv_data 	= pSensor->priv_data;
+	if(priv_data->samp_cnt < SAMPLE_CNT)
 	{
+		pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
+		pPidCtrl->pid[PID_TYPE_IQ].out = 1.5f;
 		/* Self learning: sweep the electrical angle forward and backward,
 		   update() records the angle at every hall transition. */
-		if (data->samp_cnt < (SAMPLE_CNT >> 1))
+		if (priv_data->samp_cnt < (SAMPLE_CNT >> 1))
 		{
 			pFOC->EAngle += FORCE_PULL;
 		}
@@ -59,30 +62,30 @@ static bool three_phase_hall_get_angle(void *this)
 		return false;
 	}
 
-	if(data->dir == DIR_FORWARD)
+	if(priv_data->dir == DIR_FORWARD)
 	{
-		pFOC->EAngle = data->trans_state[data->dir][data->sector] + data->sector_ofs;
+		pFOC->EAngle = priv_data->trans_state[priv_data->dir][priv_data->sector] + priv_data->sector_ofs;
 	}
 	else
 	{
-		pFOC->EAngle = data->trans_state[data->dir][data->sector] - data->sector_ofs;
+		pFOC->EAngle = priv_data->trans_state[priv_data->dir][priv_data->sector] - priv_data->sector_ofs;
 	}
 
 	/* extrapolate inside the current 60 degree sector, stop at the next transition */
-	data->sector_ofs += data->inc_value;
-	if(data->sector_ofs > HALL_SECTOR_ANGLE)
+	priv_data->sector_ofs += priv_data->inc_value;
+	if(priv_data->sector_ofs > HALL_SECTOR_ANGLE)
 	{
 		/* reached the next sector boundary but no hall edge arrived: rotor is stalled */
-		data->sector_ofs = HALL_SECTOR_ANGLE;
-		if(++data->stall_cnt > HALL_STALL_CNT)
+		priv_data->sector_ofs = HALL_SECTOR_ANGLE;
+		if(++priv_data->stall_cnt > HALL_STALL_CNT)
 		{
 			pFOC->speed = 0.0f;
 		}
 	}
 	else
 	{
-		data->stall_cnt = 0;
-		pFOC->speed = (data->dir == DIR_FORWARD) ? data->speed_rpm : -data->speed_rpm;
+		priv_data->stall_cnt = 0;
+		pFOC->speed = (priv_data->dir == DIR_FORWARD) ? priv_data->speed_rpm : -priv_data->speed_rpm;
 	}
 
 	return true;
@@ -92,32 +95,30 @@ static void three_phase_hall_update(void *this, void *priv, uint32_t speed)
 {
 	Sensor_t *pSensor 	= (Sensor_t *)this;
 	FOC_t *pFOC 		= pSensor->parent;
-	HallData_t *priv_d 	= pSensor->priv_data;
+	HallData_t *priv_data 	= pSensor->priv_data;
 	Sector_t cur_sector = *(Sector_t*)priv;
 
-	priv_d->dir 		= hall_dir_map[priv_d->sector][cur_sector];
-	priv_d->sector 		= cur_sector;
-	priv_d->sector_ofs 	= 0;
-	priv_d->stall_cnt 	= 0;
+	priv_data->dir 		= hall_dir_map[priv_data->sector][cur_sector];
+	priv_data->sector 		= cur_sector;
+	priv_data->sector_ofs 	= 0;
+	priv_data->stall_cnt 	= 0;
+	priv_data->speed 		= speed;
+
+	if(priv_data->samp_cnt < SAMPLE_CNT)
+	{
+		priv_data->trans_state[priv_data->dir][cur_sector] = (priv_data->trans_state[priv_data->dir][cur_sector] + pFOC->EAngle) / 2;
+		priv_data->samp_cnt++;
+		return;
+	}
 
 	/* speed is the hall timer ticks of one 60 degree electrical sector */
 	if(speed)
 	{
 		uint32_t inc = (uint32_t)HALL_SECTOR_ANGLE * (uint32_t)(pSensor->param->TimFreq / FOC_FREQ_HZ) / speed;
-		priv_d->inc_value = (uint16_t)((priv_d->inc_value + inc) / 2);
+		priv_data->inc_value = (uint16_t)((priv_data->inc_value + inc) / 2);
 
 		float rpm = 10.0f * (float)pSensor->param->TimFreq / ((float)speed * pSensor->param->polePairs);
-		priv_d->speed_rpm = (priv_d->speed_rpm + rpm) * 0.5f;
-	}
-
-	if(priv_d->samp_cnt < SAMPLE_CNT)
-	{
-		if(priv_d->dir != DIR_INVALID)
-		{
-			priv_d->trans_state[priv_d->dir][cur_sector] = pFOC->EAngle;
-		}
-
-		priv_d->samp_cnt++;
+		priv_data->speed_rpm = (priv_data->speed_rpm + rpm) * 0.5f;
 	}
 }
 

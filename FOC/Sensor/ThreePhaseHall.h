@@ -2,8 +2,8 @@
 #define __THREE_PHASE_HALL_H__
 #include "FocCommon.h"
 
-#define SAMPLE_CNT			(600)
-#define FORCE_PULL			((uint16_t)64)
+#define SAMPLE_CNT			(192)
+#define FORCE_PULL			((uint16_t)128)
 
 #define HALL_SECTOR_ANGLE	((uint16_t)(65536u / 6u))
 #define HALL_STALL_CNT		(200)
@@ -23,6 +23,7 @@ typedef struct
 	uint16_t 		stall_cnt;
 	Sector_t 		sector;
 	Direction_t 	dir;
+	uint32_t 		speed;			/* 当前扇区的FOC周期数, 用于计算机械转速 */
 	trans_data_t 	trans_data[0];
 } HallData_t;
 

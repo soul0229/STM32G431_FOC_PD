@@ -73,13 +73,20 @@ static void CallBack(void *this)
 
 static void FocProcess(void *this)
 {
-    FOC_t *pFOC = (FOC_t *)this;
-    if(pFOC == NULL)
+    if(this == NULL)
     {
         return;
     }
-    
+
+    FOC_t *pFOC = (FOC_t *)this;
     Svpwm_t *pSvpwm     = pFOC->pSvpwm;
+    RsSamp_t *pRsSamp   = pFOC->pRsSamp;
+
+
+    if(!pRsSamp->getAmpere(pRsSamp))
+    {
+        return;
+    }
 
     pFOC->FocType(pFOC);
     pFOC->ParkAntiTransform(pFOC);
@@ -151,12 +158,6 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
     pFOC->ParkAntiTransform = ParkAntiTransform;
     pFOC->callback          = CallBack;
     pFOC->FocType           = pOpts->process;
-
-    if(type == FOC_TYPE_SENUSE_OPEN)
-    {
-        pFOC->pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
-        pFOC->pPidCtrl->pid[PID_TYPE_IQ].out = 0.2f;
-    }
 
     if(cb)
     {
