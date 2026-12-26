@@ -105,7 +105,7 @@ int main(void)
   MX_USART3_UART_Init();
   /* USER CODE BEGIN 2 */
   static SensorParam_t hall_param = { .type = SENSOR_TYPE_HALL, .polePairs = 6, .TimFreq = 168000000u };
-  // FOC_motor[0] = motor_init(&htim1, &hadc1, NULL, FOC_TYPE_SENLESS_CURRENT_FORCE, SENSOR_TYPE_MAX, NULL);
+  // FOC_motor[0] = motor_init(&htim1, &hadc1, NULL, FOC_TYPE_SENLESS_HFI_SMO_SPEED, NULL);
   FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2, FOC_TYPE_SENUSE_SPEED, &hall_param);
   /* USER CODE END 2 */
 
@@ -203,17 +203,41 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
 
+  FOC_t *pFOC = FOC_motor[1];
+
   if(GPIO_Pin == KEY0_Pin)
   {
-    FOC_motor[1]->tar[PID_TYPE_SPEED] -= 100.0f;
+    if(pFOC->type == FOC_TYPE_SENUSE_POS)
+    {
+      pFOC->tar[PID_TYPE_POS] -= 6554.0f;
+    }
+    else if(pFOC->type == FOC_TYPE_SENUSE_SPEED)
+    {
+      pFOC->tar[PID_TYPE_SPEED] -= 100.0f;
+    }
+    else
+    {
+      pFOC->tar[PID_TYPE_IQ] -= 0.25f;
+    }
   }
   else if(GPIO_Pin == KEY1_Pin)
   {
-    FOC_motor[1]->Enable(FOC_motor[1]);
+    pFOC->Enable(pFOC);
 	}
   else if(GPIO_Pin == KEY2_Pin)
   {
-    FOC_motor[1]->tar[PID_TYPE_SPEED] += 100.0f;
+    if(pFOC->type == FOC_TYPE_SENUSE_POS)
+    {
+      pFOC->tar[PID_TYPE_POS] += 6554.0f;
+    }
+    else if(pFOC->type == FOC_TYPE_SENUSE_SPEED)
+    {
+      pFOC->tar[PID_TYPE_SPEED] += 100.0f;
+    }
+    else
+    {
+      pFOC->tar[PID_TYPE_IQ] += 0.25f;
+    }
   }
 }
 /* USER CODE END 4 */

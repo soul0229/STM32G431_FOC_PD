@@ -7,6 +7,7 @@
 #include "Sensor.h"
 #include "RsSamp.h"
 #include "pid.h"
+#include "Observer.h"
 
 typedef enum
 {
@@ -24,6 +25,10 @@ typedef enum
     FOC_TYPE_SENUSE_POS,
     FOC_TYPE_SENLESS_OPEN_FORCE,
     FOC_TYPE_SENLESS_CURRENT_FORCE,
+    FOC_TYPE_SENLESS_HFI_CURRENT,
+    FOC_TYPE_SENLESS_HFI_SPEED,
+    FOC_TYPE_SENLESS_SMO_SPEED,
+    FOC_TYPE_SENLESS_HFI_SMO_SPEED,
     FOC_TYPE_MAX
 } Foc_type_t;
 
@@ -42,6 +47,7 @@ typedef struct
 typedef struct
 {
     bool        isEnable;
+    Foc_type_t  type;
     
     int16_t     ia;
     int16_t     ib;
@@ -56,6 +62,9 @@ typedef struct
 
     uint16_t    MAngle;        // 机械角度 0~360度
     uint16_t    EAngle;        // 电角度 0~360度
+    float       position;      // 累计机械位置, 65536 = 1 mechanical revolution
+    uint16_t    lastEAngle;
+    uint8_t     pos_init;
 
     float       tar[PID_TYPE_NUM];
     
@@ -63,6 +72,13 @@ typedef struct
     RsSamp_t    *pRsSamp;
     Sensor_t    *pSensor;
     PidCtrl_t   *pPidCtrl;
+
+    uint8_t     polePairs;
+    Smo_t       smo;
+    Pll_t       pll;
+    Pll_t       hpll;
+    Hfi_t       hfi;
+    HfiSmo_t    hybrid;
 
     void        (*sin_cos_65536)(uint16_t angle, float *sine, float *cosine);
     void        (*Enable)(void *this);

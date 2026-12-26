@@ -114,6 +114,8 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
         return false;
     }
 
+    Observer_init(pFOC);
+
     if(pFOC->sin_cos_65536 == NULL)
     {
         pFOC->sin_cos_65536 = sin_cos_65536;
@@ -158,6 +160,7 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
     pFOC->ParkAntiTransform = ParkAntiTransform;
     pFOC->callback          = CallBack;
     pFOC->FocType           = pOpts->process;
+    pFOC->type              = type;
 
     if(cb)
     {

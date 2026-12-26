@@ -20,7 +20,8 @@
 #define FLOAT_SQRT3_2 			0.866025404f
 #define FLOAT_SQRT3_3 			0.577350269f
 
-#define FOC_FREQ_HZ			20000.0f
+#define FOC_FREQ_HZ			    20000.0f
+#define FLOAT_2PI			    6.283185307f
 
 bool Sensor_register(FOC_t *pFOC, void *priv, SensorParam_t *param);
 bool Sensor_unregister(FOC_t *pFOC);
@@ -35,5 +36,6 @@ bool PID_register(FOC_t *pFOC, const PidCtrl_t *pPidCtrl);
 bool PID_unregister(FOC_t *pFOC);
 
 bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type);
+void Observer_init(FOC_t *pFOC);
 
 #endif

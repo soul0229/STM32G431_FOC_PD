@@ -10,7 +10,9 @@ const pid_t my_hall_motor[PID_TYPE_NUM] =
 	[PID_TYPE_ID] = {.kp = 1.5f, .ki = 0.30f, .kd = 1.800f, .integral_limit = 5.0f, .output_limit = 5.0f},
 	[PID_TYPE_IQ] = {.kp = 1.5f, .ki = 0.80f, .kd = 0.800f, .integral_limit = 5.0f, .output_limit = 5.0f},
 	/* speed loop: feedback rpm, output is the Iq target (A) */
-	[PID_TYPE_SPEED] = {.kp = 0.001f, .ki = 0.000005f, .kd = 0.0f, .integral_limit = 200000.0f, .output_limit = 1.5f}
+	[PID_TYPE_SPEED] = {.kp = 0.001f, .ki = 0.000005f, .kd = 0.0f, .integral_limit = 200000.0f, .output_limit = 1.5f},
+	/* position loop: feedback 65536 counts per mech rev, output is the speed target (rpm) */
+	[PID_TYPE_POS] = {.kp = 0.02f, .ki = 0.0f, .kd = 0.0f, .integral_limit = 0.0f, .output_limit = 300.0f}
 };
 
 /* pwm */
@@ -234,6 +236,7 @@ const PidCtrl_t pidCtrlDefault =
 	.pid[PID_TYPE_ID] 		= my_hall_motor[PID_TYPE_ID],
 	.pid[PID_TYPE_IQ] 		= my_hall_motor[PID_TYPE_IQ],
 	.pid[PID_TYPE_SPEED] 	= my_hall_motor[PID_TYPE_SPEED],
+	.pid[PID_TYPE_POS] 		= my_hall_motor[PID_TYPE_POS],
 };
 
 extern UART_HandleTypeDef huart3;
@@ -248,7 +251,6 @@ void foc_call_back(void *this)
 	// // Svpwm_t *pSvpwm     = pFOC->pSvpwm;
     // RsSamp_t *pRsSamp   = pFOC->pRsSamp;
     Sensor_t *pSensor   = pFOC->pSensor;
-	HallData_t 	*data 	= pSensor->priv_data;
 
 	// param->adc_value[RESISTOR_U] = pRsSamp->currect[RESISTOR_U];
     // param->adc_value[RESISTOR_V] = pRsSamp->currect[RESISTOR_V];
@@ -260,9 +262,19 @@ void foc_call_back(void *this)
 	// param->tar[PID_TYPE_IQ] = pFOC->tar[PID_TYPE_IQ];
 	// param->tar[PID_TYPE_SPEED] = pFOC->tar[PID_TYPE_SPEED];
 	param->angle = pFOC->EAngle;
-	param->sector = data->sector;
-	param->dir = data->dir;
-	param->speed = data->speed;
+	if(pSensor && pSensor->type == SENSOR_TYPE_HALL)
+	{
+		HallData_t *data = pSensor->priv_data;
+		param->sector = data->sector;
+		param->dir = data->dir;
+		param->speed = data->speed;
+	}
+	else
+	{
+		param->sector = 0;
+		param->dir = 0;
+		param->speed = (uint32_t)(int32_t)(pFOC->speed * 100.0f);
+	}
 
 
 	// param->Id_out = pFOC->idPID.out;
