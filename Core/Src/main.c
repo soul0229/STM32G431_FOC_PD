@@ -106,7 +106,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   static SensorParam_t hall_param = { .type = SENSOR_TYPE_HALL, .polePairs = 6, .TimFreq = 168000000u };
   // FOC_motor[0] = motor_init(&htim1, &hadc1, NULL, FOC_TYPE_SENLESS_CURRENT_FORCE, SENSOR_TYPE_MAX, NULL);
-  FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2, FOC_TYPE_SENUSE_CURRENT, &hall_param);
+  FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2, FOC_TYPE_SENUSE_SPEED, &hall_param);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -205,7 +205,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 
   if(GPIO_Pin == KEY0_Pin)
   {
-    FOC_motor[1]->tar[PID_TYPE_IQ] -= 0.25f;
+    FOC_motor[1]->tar[PID_TYPE_SPEED] -= 100.0f;
   }
   else if(GPIO_Pin == KEY1_Pin)
   {
@@ -213,7 +213,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 	}
   else if(GPIO_Pin == KEY2_Pin)
   {
-    FOC_motor[1]->tar[PID_TYPE_IQ] += 0.25f;
+    FOC_motor[1]->tar[PID_TYPE_SPEED] += 100.0f;
   }
 }
 /* USER CODE END 4 */

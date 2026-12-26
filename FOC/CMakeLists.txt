@@ -8,7 +8,6 @@ endif()
 set(FOC_SOURCES
     Motor_port_template_G431.c
     Src/FOC.c
-    FocProcess/FocProcessCommon.c
     FocProcess/SensorUseOpen.c
     FocProcess/SensorUseCurrentLoop.c
     FocProcess/SensorUseSpeedLoop.c
