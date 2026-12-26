@@ -202,10 +202,12 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
-
   FOC_t *pFOC = FOC_motor[1];
-
-  if(GPIO_Pin == KEY0_Pin)
+  if(GPIO_Pin == index_Pin)
+  {
+    pFOC->pSensor->param->setCount(pFOC->pSensor, 0);
+  }
+  else if(GPIO_Pin == KEY0_Pin)
   {
     if(pFOC->type == FOC_TYPE_SENUSE_POS)
     {

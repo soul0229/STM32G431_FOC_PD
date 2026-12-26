@@ -3,6 +3,7 @@
 #include "Motor_port_template_G431.h"
 #include "ThreePhaseHall.h"
 #include "MT6701.h"
+#include <stdint.h>
 
 /* my three phase hall motor pid param. */
 const pid_t my_hall_motor[PID_TYPE_NUM] = 
@@ -310,6 +311,21 @@ static bool sensor_init_cb(void *this)
 	return false;
 }
 
+/* ABZ encoder get encoder count. */
+static uint16_t encoder_get_count(void *this)
+{
+	Sensor_t *pSensor = (Sensor_t *)this;
+	TIM_HandleTypeDef *htim = (TIM_HandleTypeDef *)pSensor->priv;
+	return __HAL_TIM_GET_COUNTER(htim);
+}
+
+static void encoder_set_count(void *this, uint16_t count)
+{
+	Sensor_t *pSensor = (Sensor_t *)this;
+	TIM_HandleTypeDef *htim = (TIM_HandleTypeDef *)pSensor->priv;
+	__HAL_TIM_SET_COUNTER(htim, count);
+}
+
 /* init */
 FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv, Foc_type_t type, SensorParam_t *sensor_param)
 {
@@ -342,11 +358,13 @@ FOC_t *motor_init(void *tim_priv, void *adc_priv, void *sensor_priv, Foc_type_t 
 
 	if(sensor_priv != NULL)
 	{
+		sensor_param->getCount = encoder_get_count;
+		sensor_param->setCount = encoder_set_count;
 		sensor_param->init_cb = sensor_init_cb;
 		if(!Sensor_register(pFOC, sensor_priv, sensor_param))
 		{
 			goto Sensor_register_error;
-		}		
+		}
 	}
 
 	if(!PID_register(pFOC, &pidCtrlDefault))

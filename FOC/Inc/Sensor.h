@@ -27,6 +27,8 @@ typedef struct
 {
     uint8_t         polePairs;
     SensorType_t    type;
+    uint16_t        (*getCount)(void *this);
+    void            (*setCount)(void *this, uint16_t count);
     bool            (*init_cb)(void *this);
     uint32_t        TimFreq;
     union

@@ -66,6 +66,8 @@ void Error_Handler(void);
 #define KEY2_Pin GPIO_PIN_15
 #define KEY2_GPIO_Port GPIOC
 #define KEY2_EXTI_IRQn EXTI15_10_IRQn
+#define index_Pin GPIO_PIN_2
+#define index_GPIO_Port GPIOA
 #define LED_Pin GPIO_PIN_3
 #define LED_GPIO_Port GPIOB
 /* USER CODE BEGIN Private defines */
