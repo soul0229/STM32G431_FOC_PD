@@ -32,6 +32,15 @@ typedef void (cb_t)(void *this);
 
 typedef struct
 {
+    Foc_type_t      type;
+    void            (*process)(void *this);
+} FocOpts_t;
+
+/* FOC process const descriptor linker section, scanned by FOC_init */
+#define FOC_FUNC(name)  __attribute__((used, section(".foc"))) const FocOpts_t name##_func
+
+typedef struct
+{
     bool        isEnable;
     
     int16_t     ia;

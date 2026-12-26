@@ -112,6 +112,16 @@ SECTIONS
     __sensor_end = .;
   } >FLASH
 
+  /* FOC process const descriptor table: count = (__foc_end - __foc_start) / sizeof(FocOpts_t) */
+  .foc :
+  {
+    . = ALIGN(4);
+    __foc_start = .;
+    KEEP(*(.foc))
+    . = ALIGN(4);
+    __foc_end = .;
+  } >FLASH
+
   .ARM.extab (READONLY) : /* The "READONLY" keyword is only supported in GCC11 and later, remove it if using GCC10 or earlier. */
   {
     . = ALIGN(4);

@@ -1,153 +1,20 @@
 #include "FocCommon.h"
 
-static void sensor_use_open(void *this)
+extern const FocOpts_t __foc_start[];
+extern const FocOpts_t __foc_end[];
+
+static const FocOpts_t *foc_opts_find(Foc_type_t type)
 {
-    FOC_t *pFOC = (FOC_t *)this;
-    Sensor_t *pSensor   = pFOC->pSensor;
-    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-
-    if(!pSensor->getAngle(pSensor))
+    uint32_t count = ((uint32_t)__foc_end - (uint32_t)__foc_start) / sizeof(FocOpts_t);
+    for(uint32_t i = 0; i < count; i++)
     {
-        return;
-    }
-
-    pPidCtrl->pid[PID_TYPE_ID].out = 0.2f;
-    pPidCtrl->pid[PID_TYPE_IQ].out = 0.0f;
-}
-
-static bool sensor_angle_ready(FOC_t *pFOC)
-{
-    Sensor_t *pSensor   = pFOC->pSensor;
-    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-
-    if(!pSensor->getAngle(pSensor))
-    {
-        if(pSensor->type == SENSOR_TYPE_HALL)
+        if(__foc_start[i].type == type)
         {
-            /* hall self learning: open loop voltage vector pulls the rotor along the forced angle */
-            pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
-            pPidCtrl->pid[PID_TYPE_IQ].out = 1.2f;
-        }
-        return false;
-    }
-
-    return true;
-}
-
-static void current_loop_calc(FOC_t *pFOC)
-{
-    RsSamp_t *pRsSamp   = pFOC->pRsSamp;
-    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-
-    pFOC->ia = pRsSamp->currect[RESISTOR_U];
-    pFOC->ib = pRsSamp->currect[RESISTOR_V];
-    pFOC->ic = pRsSamp->currect[RESISTOR_W];
-
-    pFOC->ClarkeTransform(pFOC);
-    pFOC->ParkTransform(pFOC);
-
-    pFOC->id = pFOC->id * pRsSamp->toAmpere;
-    pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
-
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_ID, pFOC->id);
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_IQ, pFOC->iq);
-}
-
-static void sensor_use_current_loop(void *this)
-{
-    FOC_t *pFOC = (FOC_t *)this;
-    RsSamp_t *pRsSamp = pFOC->pRsSamp;
-
-    if(pRsSamp)
-    {
-        if(!pRsSamp->getAmpere(pRsSamp))
-        {
-            return;
+            return &__foc_start[i];
         }
     }
-    if(!sensor_angle_ready(pFOC))
-    {
-        return;
-    }
-
-    current_loop_calc(pFOC);
+    return NULL;
 }
-
-static void sensor_use_speed_loop(void *this)
-{
-    FOC_t *pFOC = (FOC_t *)this;
-    RsSamp_t *pRsSamp   = pFOC->pRsSamp;
-    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-
-    if(!pRsSamp->getAmpere(pRsSamp))
-    {
-        return;
-    }
-    if(!sensor_angle_ready(pFOC))
-    {
-        return;
-    }
-
-    /* speed loop output is the Iq target of the inner current loop */
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_SPEED, pFOC->speed);
-    pFOC->tar[PID_TYPE_IQ] = pPidCtrl->pid[PID_TYPE_SPEED].out;
-
-    current_loop_calc(pFOC);
-}
-
-static void sensor_less_open_force(void *this)
-{
-    FOC_t *pFOC         = (FOC_t *)this;
-    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-
-    pFOC->EAngle += 128;
-
-    pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
-    pPidCtrl->pid[PID_TYPE_IQ].out = 1.2f;
-}
-
-static void sensor_less_current_force(void *this)
-{
-    FOC_t *pFOC = (FOC_t *)this;
-    pFOC->EAngle += 64;
-
-    RsSamp_t *pRsSamp   = pFOC->pRsSamp;
-    PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-
-    if(pRsSamp)
-    {
-        if(!pRsSamp->getAmpere(pRsSamp))
-        {
-            return;
-        }
-    }
-
-    pFOC->EAngle += 128;
-
-    pFOC->ia = pRsSamp->currect[RESISTOR_U];
-    pFOC->ib = pRsSamp->currect[RESISTOR_V];
-    pFOC->ic = pRsSamp->currect[RESISTOR_W];
-
-    pFOC->ClarkeTransform(pFOC);
-    pFOC->ParkTransform(pFOC);
-
-    pFOC->id = pFOC->id * pRsSamp->toAmpere;
-    pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
-
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_ID, pFOC->id);
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_IQ, pFOC->iq);
-}
-
-
-static void (*const pross_type[FOC_TYPE_MAX])(void *this) =
-{
-    [FOC_TYPE_SENUSE_OPEN]              = sensor_use_open,
-    [FOC_TYPE_SENUSE_CURRENT]           = sensor_use_current_loop,
-    [FOC_TYPE_SENUSE_SPEED]             = sensor_use_speed_loop,
-    [FOC_TYPE_SENLESS_OPEN_FORCE]       = sensor_less_open_force,
-    [FOC_TYPE_SENLESS_CURRENT_FORCE]    = sensor_less_current_force,
-};
-
 
 static void ClarkeTransform(void *this)
 {
@@ -234,6 +101,12 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
         return false;
     }
 
+    const FocOpts_t *pOpts = foc_opts_find(type);
+    if(pOpts == NULL)
+    {
+        return false;
+    }
+
     if(pFOC->sin_cos_65536 == NULL)
     {
         pFOC->sin_cos_65536 = sin_cos_65536;
@@ -277,7 +150,7 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
     pFOC->ParkTransform     = ParkTransform;
     pFOC->ParkAntiTransform = ParkAntiTransform;
     pFOC->callback          = CallBack;
-    pFOC->FocType           = pross_type[type];
+    pFOC->FocType           = pOpts->process;
 
     if(type == FOC_TYPE_SENUSE_OPEN)
     {
@@ -292,7 +165,3 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
 
     return true;
 }
-
-
-
-

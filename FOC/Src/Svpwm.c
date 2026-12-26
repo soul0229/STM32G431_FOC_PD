@@ -20,7 +20,7 @@ static bool SvpwmInit(void *this)
 static void SvpwmSectorJudgment(void *this)
 {
     Svpwm_t *pSvpwm = this;
-    const uint8_t sector_judg[MAX_SECTOR] = {0, SECTOR_5, SECTOR_3, SECTOR_4, SECTOR_1, SECTOR_6, SECTOR_2, 0};
+    static const uint8_t sector_judg[MAX_SECTOR] = {0, SECTOR_5, SECTOR_3, SECTOR_4, SECTOR_1, SECTOR_6, SECTOR_2, 0};
     uint32_t *U = (uint32_t *)&pSvpwm->u1;
     
     float u_alpha_sqrt3_2   = pSvpwm->u_alpha * FLOAT_SQRT3_2;
