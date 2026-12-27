@@ -26,7 +26,6 @@ static bool three_phase_hall_init(void *this)
 	}
 	memset(priv_data, 0x00, sizeof(HallData_t) + sizeof(trans_data_t));
 
-	pSensor->type 			= SENSOR_TYPE_HALL;
 	priv_data->trans_state 	= &priv_data->trans_data[0].data[DIR_INVALID];
 	pSensor->priv_data 		= priv_data;
 
@@ -46,8 +45,8 @@ static bool three_phase_hall_get_angle(void *this)
 	HallData_t *priv_data 	= pSensor->priv_data;
 	if(priv_data->samp_cnt < SAMPLE_CNT)
 	{
-		pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
-		pPidCtrl->pid[PID_TYPE_IQ].out = 1.5f;
+		pPidCtrl->pid[PID_TYPE_ID].out = 0.25f;
+		pPidCtrl->pid[PID_TYPE_IQ].out = 0.0f;
 		/* Self learning: sweep the electrical angle forward and backward,
 		   update() records the angle at every hall transition. */
 		if (priv_data->samp_cnt < (SAMPLE_CNT >> 1))

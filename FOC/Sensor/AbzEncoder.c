@@ -1,7 +1,7 @@
 #include "AbzEncoder.h"
 #include "main.h"
 
-#define ABZ_AVG_CNT_MAX		512
+#define ABZ_AVG_CNT_MAX			4096
 #define ABZ_SPEED_LPF_FACTOR	0.02f
 
 static bool abz_encoder_init(void *this)
@@ -14,14 +14,12 @@ static bool abz_encoder_init(void *this)
 		return false;
 	}
 
-	AbzData_t *data 	= (AbzData_t *)malloc(sizeof(AbzData_t));
+	AbzData_t *data 	= malloc(sizeof(AbzData_t));
 	if(data == NULL)
 	{
 		return false;
 	}
 	memset(data, 0x00, sizeof(AbzData_t));
-
-	pSensor->type 			= SENSOR_TYPE_ABZ;
 	pSensor->priv_data 		= data;
 
 	if(!param->init_cb(pSensor))
@@ -38,10 +36,14 @@ static bool abz_encoder_get_angle(void *this)
 	FOC_t *pFOC 			= pSensor->parent;
 	AbzData_t *data 		= pSensor->priv_data;
 	SensorParam_t *param 	= pSensor->param;
+	PidCtrl_t *pPidCtrl 	= pFOC->pPidCtrl;
 
 	pFOC->MAngle = param->getCount(pSensor);
 	if(data->init_avg_cnt < ABZ_AVG_CNT_MAX)
 	{
+		pPidCtrl->pid[PID_TYPE_ID].out = 0.25f;
+		pPidCtrl->pid[PID_TYPE_IQ].out = 0.0f;
+
 		param->setCount(pSensor, 0);
 		pFOC->EAngle = 0;
 		data->last_cnt = 0;

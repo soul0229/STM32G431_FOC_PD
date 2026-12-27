@@ -11,8 +11,8 @@ static void sensor_use_open(void *this)
         return;
     }
 
-    pPidCtrl->pid[PID_TYPE_ID].out = 0.2f;
-    pPidCtrl->pid[PID_TYPE_IQ].out = 0.0f;
+    pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
+    pPidCtrl->pid[PID_TYPE_IQ].out = 0.25f;
 }
 
 FOC_FUNC(sensor_use_open) =

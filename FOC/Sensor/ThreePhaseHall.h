@@ -3,7 +3,7 @@
 #include "FocCommon.h"
 
 #define SAMPLE_CNT			(192)
-#define FORCE_PULL			((uint16_t)128)
+#define FORCE_PULL			((uint16_t)16)
 
 #define HALL_SECTOR_ANGLE	((uint16_t)(65536u / 6u))
 #define HALL_STALL_CNT		(200)

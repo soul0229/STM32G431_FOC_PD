@@ -5,6 +5,12 @@
 #include "MT6701.h"
 #include <stdint.h>
 
+/* debug output info */
+extern UART_HandleTypeDef huart3;
+const FocParam_t default_param = {.header  = 0x55aa,.tail = 0xaa55};
+FocParam_t param_buff[PRINTF_BUF_NUM * PRINTF_SUBBUF_NUM];
+FocParam_t *param = param_buff;
+
 /* my three phase hall motor pid param. */
 const pid_t my_hall_motor[PID_TYPE_NUM] = 
 {
@@ -239,11 +245,6 @@ const PidCtrl_t pidCtrlDefault =
 	.pid[PID_TYPE_SPEED] 	= my_hall_motor[PID_TYPE_SPEED],
 	.pid[PID_TYPE_POS] 		= my_hall_motor[PID_TYPE_POS],
 };
-
-extern UART_HandleTypeDef huart3;
-const FocParam_t default_param = {.header  = 0x55aa,.tail = 0xaa55};
-FocParam_t param_buff[PRINTF_BUF_NUM * PRINTF_SUBBUF_NUM];
-FocParam_t *param = param_buff;
 
 void foc_call_back(void *this)
 {

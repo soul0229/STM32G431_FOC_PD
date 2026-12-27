@@ -13,7 +13,6 @@ static bool MT6701_init(void *this)
         return false;
     }
 
-    pSensor->type = SENSOR_TYPE_MT6701;
     mt6701_data_t *data = malloc(sizeof(mt6701_data_t));
     if(!data) 
     {
