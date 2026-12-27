@@ -9,6 +9,7 @@ set(FOC_SOURCES
     Motor_port_template_G431.c
     Src/FOC.c
     Src/Observer.c
+    Src/Identify.c
     FocProcess/SensorUseOpen.c
     FocProcess/SensorUseCurrentLoop.c
     FocProcess/SensorUseSpeedLoop.c
@@ -19,6 +20,7 @@ set(FOC_SOURCES
     FocProcess/SensorLessHfiSpeedLoop.c
     FocProcess/SensorLessSmoSpeedLoop.c
     FocProcess/SensorLessHfiSmoSpeedLoop.c
+    FocProcess/Identify.c
     Src/RsSamp.c
     Src/Sensor.c
     Src/SinCosTab.c

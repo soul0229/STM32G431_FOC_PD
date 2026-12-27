@@ -115,6 +115,7 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
     }
 
     Observer_init(pFOC);
+    Identify_init(pFOC);
 
     if(pFOC->sin_cos_65536 == NULL)
     {

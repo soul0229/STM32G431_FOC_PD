@@ -8,6 +8,7 @@
 #include "RsSamp.h"
 #include "pid.h"
 #include "Observer.h"
+#include "Identify.h"
 
 typedef enum
 {
@@ -29,6 +30,7 @@ typedef enum
     FOC_TYPE_SENLESS_HFI_SPEED,
     FOC_TYPE_SENLESS_SMO_SPEED,
     FOC_TYPE_SENLESS_HFI_SMO_SPEED,
+    FOC_TYPE_IDENTIFY,
     FOC_TYPE_MAX
 } Foc_type_t;
 
@@ -79,6 +81,7 @@ typedef struct
     Pll_t       hpll;
     Hfi_t       hfi;
     HfiSmo_t    hybrid;
+    Identify_t  identify;
 
     void        (*sin_cos_65536)(uint16_t angle, float *sine, float *cosine);
     void        (*Enable)(void *this);
