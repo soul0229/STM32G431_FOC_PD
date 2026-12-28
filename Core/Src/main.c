@@ -106,7 +106,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   static SensorParam_t hall_param = { .type = SENSOR_TYPE_HALL, .polePairs = 6, .TimFreq = 168000000u };
   // FOC_motor[0] = motor_init(&htim1, &hadc1, NULL, FOC_TYPE_SENLESS_HFI_SMO_SPEED, NULL);
-  FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2, FOC_TYPE_SENUSE_SPEED, &hall_param);
+  FOC_motor[1] = motor_init(&htim8, &hadc2, &htim2, FOC_TYPE_SENUSE_CURRENT, &hall_param);
   /* USER CODE END 2 */
 
   /* Infinite loop */

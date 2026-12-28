@@ -1,5 +1,6 @@
 #include "ThreePhaseHall.h"
 
+/* 120-degree Hall table */
 static const int8_t hall_dir_map[MAX_SECTOR][MAX_SECTOR] = 
 {
 	[SECTOR_1] = {[SECTOR_3] = DIR_BACKWARD, [SECTOR_5] = DIR_FORWARD},
@@ -27,7 +28,7 @@ static bool three_phase_hall_init(void *this)
 	memset(priv_data, 0x00, sizeof(HallData_t) + sizeof(trans_data_t));
 
 	pSensor->type 			= SENSOR_TYPE_HALL;
-	priv_data->trans_state 	= &priv_data->trans_data[0].data[DIR_INVALID];
+	priv_data->trans_state 	= &priv_data->trans_data[0].data[DIR_FORWARD];
 	pSensor->priv_data 		= priv_data;
 
 	if(!param->init_cb)
@@ -47,7 +48,7 @@ static bool three_phase_hall_get_angle(void *this)
 	if(priv_data->samp_cnt < SAMPLE_CNT)
 	{
 		pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
-		pPidCtrl->pid[PID_TYPE_IQ].out = 1.5f;
+		pPidCtrl->pid[PID_TYPE_IQ].out = 0.5f;
 		/* Self learning: sweep the electrical angle forward and backward,
 		   update() records the angle at every hall transition. */
 		if (priv_data->samp_cnt < (SAMPLE_CNT >> 1))
@@ -60,6 +61,11 @@ static bool three_phase_hall_get_angle(void *this)
 		}
 		
 		return false;
+	}
+
+	if(priv_data->dir == DIR_INVALID)
+	{
+		return true;
 	}
 
 	if(priv_data->dir == DIR_FORWARD)
@@ -98,6 +104,11 @@ static void three_phase_hall_update(void *this, void *priv, uint32_t speed)
 	HallData_t *priv_data 	= pSensor->priv_data;
 	Sector_t cur_sector = *(Sector_t*)priv;
 
+	if((cur_sector == SECTOR_INVALID_0) || (cur_sector == SECTOR_INVALID_7))
+	{
+		return;
+	}
+
 	priv_data->dir 		= hall_dir_map[priv_data->sector][cur_sector];
 	priv_data->sector 		= cur_sector;
 	priv_data->sector_ofs 	= 0;
@@ -106,11 +117,16 @@ static void three_phase_hall_update(void *this, void *priv, uint32_t speed)
 
 	if(priv_data->samp_cnt < SAMPLE_CNT)
 	{
-		priv_data->trans_state[priv_data->dir][cur_sector] = (priv_data->trans_state[priv_data->dir][cur_sector] + pFOC->EAngle) / 2;
-		priv_data->samp_cnt++;
+		if(priv_data->dir != DIR_INVALID)
+		{
+			uint16_t *trans = &priv_data->trans_state[priv_data->dir][cur_sector];
+			int16_t diff = (int16_t)(pFOC->EAngle - *trans);
+			*trans = (uint16_t)(*trans + diff / 2);
+			priv_data->samp_cnt++;
+		}
 		return;
 	}
-
+	
 	/* speed is the hall timer ticks of one 60 degree electrical sector */
 	if(speed)
 	{
