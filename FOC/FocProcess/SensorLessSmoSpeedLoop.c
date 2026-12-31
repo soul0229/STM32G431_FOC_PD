@@ -28,17 +28,10 @@ static void sensorless_smo_speed_loop(void *this)
     RsSamp_t *pRsSamp   = pFOC->pRsSamp;
     PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
 
-    pFOC->ia = pRsSamp->currect[RESISTOR_U];
-    pFOC->ib = pRsSamp->currect[RESISTOR_V];
-    pFOC->ic = pRsSamp->currect[RESISTOR_W];
     pFOC->ClarkeTransform(pFOC);
 
-    ObserverIo_t io;
-    Observer_GetIo(pFOC, &io);
+    ObserverIo_t io = {0};
     Observer_calc(pFOC, &io);
-
-    pFOC->EAngle = io.out_eangle;
-    pFOC->speed = io.speed;
 
     if(!io.closed_loop)
     {

@@ -20,24 +20,8 @@ static inline const ObserverOpts_t *Observer_find(ObserverType_t type)
 static inline void Observer_calc(FOC_t *pFOC, ObserverIo_t *io)
 {
     Observer_t *pObserver = (Observer_t *)pFOC->FocOpts.priv;
-    pObserver->opts->calc(pObserver->priv, io);
+    pObserver->opts->calc(pObserver->priv, pFOC, io);
 }
 
-static inline void Observer_GetIo(FOC_t *pFOC, ObserverIo_t *io)
-{
-    RsSamp_t *pRsSamp = pFOC->pRsSamp;
-
-    memset(io, 0x00, sizeof(ObserverIo_t));
-    io->i_alpha = pFOC->iAlpha * pRsSamp->toAmpere;
-    io->i_beta = pFOC->iBeta * pRsSamp->toAmpere;
-    io->u_alpha = pFOC->pSvpwm->u_alpha;
-    io->u_beta = pFOC->pSvpwm->u_beta;
-    io->u_dc = pFOC->pSvpwm->pPWM->udc;
-    io->id = pFOC->id;
-    io->iq = pFOC->iq;
-    io->target_speed = pFOC->tar[PID_TYPE_SPEED];
-    io->eangle = pFOC->EAngle;
-    io->polePairs = pFOC->polePairs;
-}
 
 #endif

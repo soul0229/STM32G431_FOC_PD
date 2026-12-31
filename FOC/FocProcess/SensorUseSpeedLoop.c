@@ -16,10 +16,6 @@ static void sensor_use_speed_loop(void *this)
     pPidCtrl->calc[PID_TYPE_SPEED](pPidCtrl, PID_TYPE_SPEED, pFOC->speed);
     pFOC->tar[PID_TYPE_IQ] = pPidCtrl->pid[PID_TYPE_SPEED].out;
 
-    pFOC->ia = pRsSamp->currect[RESISTOR_U];
-    pFOC->ib = pRsSamp->currect[RESISTOR_V];
-    pFOC->ic = pRsSamp->currect[RESISTOR_W];
-
     pFOC->ClarkeTransform(pFOC);
     pFOC->ParkTransform(pFOC);
 

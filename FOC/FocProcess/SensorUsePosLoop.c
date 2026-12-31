@@ -43,10 +43,6 @@ static void sensor_use_pos_loop(void *this)
     pFOC->tar[PID_TYPE_IQ] = pPidCtrl->pid[PID_TYPE_SPEED].out;
     pFOC->tar[PID_TYPE_ID] = 0.0f;
 
-    pFOC->ia = pRsSamp->currect[RESISTOR_U];
-    pFOC->ib = pRsSamp->currect[RESISTOR_V];
-    pFOC->ic = pRsSamp->currect[RESISTOR_W];
-
     pFOC->ClarkeTransform(pFOC);
     pFOC->ParkTransform(pFOC);
 

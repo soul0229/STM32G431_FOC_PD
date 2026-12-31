@@ -12,10 +12,6 @@ static void sensor_use_current_loop(void *this)
         return;
     }
 
-    pFOC->ia = pRsSamp->currect[RESISTOR_U];
-    pFOC->ib = pRsSamp->currect[RESISTOR_V];
-    pFOC->ic = pRsSamp->currect[RESISTOR_W];
-
     pFOC->ClarkeTransform(pFOC);
     pFOC->ParkTransform(pFOC);
 

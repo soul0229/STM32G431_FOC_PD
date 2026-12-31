@@ -7,7 +7,6 @@
 #include "Sensor.h"
 #include "RsSamp.h"
 #include "pid.h"
-#include "Observer.h"
 
 typedef enum
 {
@@ -58,12 +57,12 @@ typedef struct
     int16_t     iAlpha;
     int16_t     iBeta;
 
-    float       iq;
     float       id;
+    float       iq;
 
-    uint16_t    MAngle;        // 机械角度 0~360度
-    uint16_t    EAngle;        // 电角度 0~360度
-    float       speed;         // 机械转速 rpm
+    uint16_t    MAngle;        /* Mechanical angle, 0 ~ 65535: 0 ~ 2π */
+    uint16_t    EAngle;        /* Electrical angle, 0 ~ 65535: 0 ~ 2π */
+    float       speed;         /* Mechanical speed, rpm */
 
     float       tar[PID_TYPE_NUM];
     
@@ -74,7 +73,7 @@ typedef struct
 
     uint8_t     polePairs;
 
-    void        (*sin_cos_65536)(uint16_t angle, float *sine, float *cosine);
+    void        (*sin_cos_calc)(uint16_t angle, float *sine, float *cosine); /* angel, 0 ~ 65535: 0 ~ 2π */
     void        (*Enable)(void *this);
     void        (*Process)(void *this);
     void        (*ClarkeTransform)(void *this);

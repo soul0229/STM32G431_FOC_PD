@@ -12,6 +12,7 @@
 #include "Svpwm.h"
 #include "RsSamp.h"
 #include "FOC.h"
+#include "Observer.h"
 
 #define USE_SINCOS_TAB
 

@@ -13,7 +13,7 @@ typedef struct
     uint16_t    check_cnt;
 } HybridObserver_t;
 
-static void hybrid_calc(void *priv, ObserverIo_t *io)
+static void hybrid_calc(void *priv, FOC_t *pFOC, ObserverIo_t *io)
 {
     HybridObserver_t *p = (HybridObserver_t *)priv;
 
@@ -21,13 +21,17 @@ static void hybrid_calc(void *priv, ObserverIo_t *io)
     ObserverIo_t hfi_io = *io;
 
     smo_io.free_run = 1;
-    p->smo_ops->calc(p->smo_priv, &smo_io);
-    p->hfi_ops->calc(p->hfi_priv, &hfi_io);
+    p->smo_ops->calc(p->smo_priv, pFOC, &smo_io);
+    uint16_t smo_eangle = pFOC->EAngle;
+    float smo_speed = pFOC->speed;
 
-    float smo_speed = smo_io.speed;
+    p->hfi_ops->calc(p->hfi_priv, pFOC, &hfi_io);
+    uint16_t hfi_eangle = pFOC->EAngle;
+    float hfi_speed = pFOC->speed;
+
     if(p->use_hfi)
     {
-        int16_t angle_err = (int16_t)(hfi_io.out_eangle - smo_io.out_eangle);
+        int16_t angle_err = (int16_t)(hfi_eangle - smo_eangle);
         if((fabsf(smo_speed) > HYBRID_HFI_TO_SMO_SPEED)
            && (fabsf((float)angle_err) < (float)HYBRID_ANGLE_ERR_LIMIT))
         {
@@ -54,15 +58,19 @@ static void hybrid_calc(void *priv, ObserverIo_t *io)
 
     if(p->use_hfi)
     {
+        pFOC->EAngle = hfi_eangle;
+        pFOC->speed = hfi_speed;
         *io = hfi_io;
     }
     else
     {
+        pFOC->EAngle = smo_eangle;
+        pFOC->speed = smo_speed;
         *io = smo_io;
         io->ud_inject = 0.0f;
         io->id_ref = 0.0f;
-        io->id_fb = io->id;
-        io->iq_fb = io->iq;
+        io->id_fb = pFOC->id;
+        io->iq_fb = pFOC->iq;
     }
     io->closed_loop = 1;
     io->iq_ref = 0.0f;

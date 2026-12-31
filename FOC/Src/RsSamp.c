@@ -3,6 +3,7 @@
 static bool RsSamp_init(void *this)
 {
     RsSamp_t *pRsSamp   = (RsSamp_t *)this;
+    FOC_t *pFOC         = (FOC_t *)pRsSamp->parent;
     ADC_t *pADC         = pRsSamp->pADC;
     RsLPF_t *pLPF       = pRsSamp->pFilter;
 
@@ -12,6 +13,7 @@ static bool RsSamp_init(void *this)
        pLPF->init(pLPF); 
     }
 
+    pRsSamp->currect = &pFOC->ia;
     pRsSamp->toAmpere = 1.0f * 1000 * pADC->RefVolt / pADC->maxValue / pADC->amplifier / pADC->mOhm ;
 
     return true;
@@ -78,7 +80,8 @@ bool RsSamp_register(FOC_t *pFOC, const ADC_t *pADC, const RsLPF_t *pLPF)
 
     pRsSamp->init       = RsSamp_init;
     pRsSamp->getAmpere  = RsSample_getAmpere;
-    pFOC->pRsSamp = pRsSamp;
+    pRsSamp->parent     = pFOC;
+    pFOC->pRsSamp       = pRsSamp;
 
     return true; // RsSamp registered successfully
 

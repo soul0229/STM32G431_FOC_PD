@@ -27,43 +27,43 @@ typedef enum
 
 typedef struct 
 {
-    void *priv;
-    void (*enable)(void *priv, bool);
-    void (*setPWM)(void *priv, uint16_t *);
-    float udc;
-    uint16_t cycle;
+    void        *priv;
+    void        (*enable)(void *priv, bool);
+    void        (*setPWM)(void *priv, uint16_t *);
+    float       udc;
+    uint16_t    cycle;
 } PWM_t;
 
 typedef struct
 {
-    PWM_t *pPWM;
-    bool (*init)(void *this);
-    void (*sectorJudgment)(void *this);
-    void (*vectorTime)(void *this);
-    void (*generate)(void *this);
+    PWM_t       *pPWM;
+    bool        (*init)(void *this);
+    void        (*sectorJudgment)(void *this);
+    void        (*vectorTime)(void *this);
+    void        (*generate)(void *this);
 
-    float modulus_max;
+    float       modulus_max;
 
-    float u_alpha;
-    float u_beta;
-    float u1;
-    float u2;
-    float u3;
+    float       u_alpha;
+    float       u_beta;
+    float       u1;
+    float       u2;
+    float       u3;
 
-    float t0;
-    float t1;
-    float t2;
-    float t3;
-    float t4;
-    float t5;
-    float t6;
-    float t7;
-    float tk;
-    uint16_t ts;
-    uint16_t adcTs;
-    Sector_t sector;
+    float       t0;
+    float       t1;
+    float       t2;
+    float       t3;
+    float       t4;
+    float       t5;
+    float       t6;
+    float       t7;
+    float       tk;
+    uint16_t    ts;
+    uint16_t    adcTs;
+    Sector_t    sector;
 
-    uint16_t phasePWM[PHASE_MAX];
+    uint16_t    phasePWM[PHASE_MAX];
 } Svpwm_t;
 
 #endif /* Svpwm_h */

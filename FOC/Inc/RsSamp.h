@@ -42,7 +42,8 @@ typedef struct
     bool        (*init)(void *this);
     bool        (*getAmpere)(void *this);
     float       toAmpere;
-    int16_t     currect[RESISTOR_MAX];
+    int16_t     *currect;
+    void        *parent;
 } RsSamp_t;
 
 

@@ -14,24 +14,24 @@ typedef enum
 
 typedef struct
 {
-    float kp;
-    float ki;
-    float kd;
+    float       kp;
+    float       ki;
+    float       kd;
 
-    float integral_limit;
-    float output_limit;
+    float       integral_limit;
+    float       output_limit;
 
-    float out;
+    float       out;
 } pid_t;
 
 typedef struct
 {
-    bool (*init)(void *this);
-    void (*reset)(void *this);
-    void (*calc[PID_TYPE_NUM])(void *this, PID_type_t type, float feedback);
-    pid_t pid[PID_TYPE_NUM];
-    void *priv_data;
-    void *parent;
+    bool        (*init)(void *this);
+    void        (*reset)(void *this);
+    void        (*calc[PID_TYPE_NUM])(void *this, PID_type_t type, float feedback);
+    pid_t       pid[PID_TYPE_NUM];
+    void        *priv_data;
+    void        *parent;
 } PidCtrl_t;
 
 #endif

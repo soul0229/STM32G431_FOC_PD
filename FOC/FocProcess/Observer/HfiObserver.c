@@ -100,14 +100,14 @@ static void hfi_nsd(HfiObserver_t *p)
     }
 }
 
-static void hfi_calc(void *priv, ObserverIo_t *io)
+static void hfi_calc(void *priv, FOC_t *pFOC, ObserverIo_t *io)
 {
     HfiObserver_t *p = (HfiObserver_t *)priv;
 
-    p->id = io->id;
-    p->iq = io->iq;
-    p->i_alpha = io->i_alpha;
-    p->i_beta = io->i_beta;
+    p->id = pFOC->id;
+    p->iq = pFOC->iq;
+    p->i_alpha = pFOC->iAlpha * pFOC->pRsSamp->toAmpere;
+    p->i_beta = pFOC->iBeta * pFOC->pRsSamp->toAmpere;
 
     if(p->nsd_flag == 0)
     {
@@ -155,8 +155,8 @@ static void hfi_calc(void *priv, ObserverIo_t *io)
     int32_t delta = (int32_t)(p->we / FOC_FREQ_HZ * 65536.0f / FLOAT_2PI);
     p->angle = (uint16_t)(p->angle + delta);
 
-    io->out_eangle = p->angle;
-    io->speed = p->we_lpf * 60.0f / (FLOAT_2PI * (float)io->polePairs);
+    pFOC->EAngle = p->angle;
+    pFOC->speed = p->we_lpf * 60.0f / (FLOAT_2PI * (float)pFOC->polePairs);
     io->id_fb = p->id_base;
     io->iq_fb = p->iq_base;
     io->id_ref = p->nsd_flag ? 0.0f : p->id_ref;

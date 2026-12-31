@@ -27,7 +27,7 @@ static void ParkTransform(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
     float sine, cosine;
-    pFOC->sin_cos_65536(pFOC->EAngle, &sine, &cosine);
+    pFOC->sin_cos_calc(pFOC->EAngle, &sine, &cosine);
     pFOC->id = pFOC->iAlpha * cosine  + pFOC->iBeta * sine;
     pFOC->iq = -pFOC->iAlpha * sine  + pFOC->iBeta * cosine;
 }
@@ -40,7 +40,7 @@ static void ParkAntiTransform(void *this)
     pid_t *pPid         = pPidCtrl->pid;
 
     float sine, cosine;
-    pFOC->sin_cos_65536(pFOC->EAngle, &sine, &cosine);
+    pFOC->sin_cos_calc(pFOC->EAngle, &sine, &cosine);
 
     float modulus = pPid[PID_TYPE_ID].out * pPid[PID_TYPE_ID].out + pPid[PID_TYPE_IQ].out * pPid[PID_TYPE_IQ].out;
     if (modulus > pSvpwm->modulus_max) {
@@ -116,9 +116,9 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
 
     pFOC->polePairs = pFOC->pSensor ? pFOC->pSensor->param->polePairs : FOC_DEFAULT_POLE_PAIRS;
 
-    if(pFOC->sin_cos_65536 == NULL)
+    if(pFOC->sin_cos_calc == NULL)
     {
-        pFOC->sin_cos_65536 = sin_cos_65536;
+        pFOC->sin_cos_calc = sin_cos_65536;
     }
 
     if(pFOC->pSvpwm != NULL)

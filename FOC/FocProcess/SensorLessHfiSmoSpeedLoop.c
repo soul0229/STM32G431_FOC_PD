@@ -28,20 +28,13 @@ static void sensorless_hfi_smo_speed_loop(void *this)
     RsSamp_t *pRsSamp   = pFOC->pRsSamp;
     PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
 
-    pFOC->ia = pRsSamp->currect[RESISTOR_U];
-    pFOC->ib = pRsSamp->currect[RESISTOR_V];
-    pFOC->ic = pRsSamp->currect[RESISTOR_W];
     pFOC->ClarkeTransform(pFOC);
     pFOC->ParkTransform(pFOC);
     pFOC->id = pFOC->id * pRsSamp->toAmpere;
     pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
 
-    ObserverIo_t io;
-    Observer_GetIo(pFOC, &io);
+    ObserverIo_t io = {0};
     Observer_calc(pFOC, &io);
-
-    pFOC->EAngle = io.out_eangle;
-    pFOC->speed = io.speed;
 
     pPidCtrl->calc[PID_TYPE_SPEED](pPidCtrl, PID_TYPE_SPEED, pFOC->speed);
     pFOC->tar[PID_TYPE_IQ] = pPidCtrl->pid[PID_TYPE_SPEED].out;

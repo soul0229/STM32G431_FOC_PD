@@ -22,17 +22,19 @@ typedef struct
     uint16_t    check_cnt;
 } SmoObserver_t;
 
-static void smo_calc(void *priv, ObserverIo_t *io)
+static void smo_calc(void *priv, FOC_t *pFOC, ObserverIo_t *io)
 {
     SmoObserver_t *p = (SmoObserver_t *)priv;
     const float ts = 1.0f / FOC_FREQ_HZ;
+    float i_alpha = pFOC->iAlpha * pFOC->pRsSamp->toAmpere;
+    float i_beta  = pFOC->iBeta  * pFOC->pRsSamp->toAmpere;
 
-    p->i_alpha_est += ts * (-p->rs / p->ld * p->i_alpha_est + (io->u_alpha - p->e_alpha_lpf) / p->ld);
-    p->i_beta_est  += ts * (-p->rs / p->ld * p->i_beta_est  + (io->u_beta  - p->e_beta_lpf)  / p->ld);
+    p->i_alpha_est += ts * (-p->rs / p->ld * p->i_alpha_est + (pFOC->pSvpwm->u_alpha - p->e_alpha_lpf) / p->ld);
+    p->i_beta_est  += ts * (-p->rs / p->ld * p->i_beta_est  + (pFOC->pSvpwm->u_beta  - p->e_beta_lpf)  / p->ld);
 
-    float gain = io->u_dc * FLOAT_SQRT3_3;
+    float gain = pFOC->pSvpwm->pPWM->udc * FLOAT_SQRT3_3;
 
-    float err_alpha = p->i_alpha_est - io->i_alpha;
+    float err_alpha = p->i_alpha_est - i_alpha;
     float e_alpha;
     if(err_alpha > SMO_BOUNDARY)
     {
@@ -47,7 +49,7 @@ static void smo_calc(void *priv, ObserverIo_t *io)
         e_alpha = gain * err_alpha;
     }
 
-    float err_beta = p->i_beta_est - io->i_beta;
+    float err_beta = p->i_beta_est - i_beta;
     float e_beta;
     if(err_beta > SMO_BOUNDARY)
     {
@@ -67,7 +69,7 @@ static void smo_calc(void *priv, ObserverIo_t *io)
 
     float sin, cos;
     sin_cos_65536(p->angle, &sin, &cos);
-    float dir = (io->target_speed < 0.0f) ? 1.0f : -1.0f;
+    float dir = (pFOC->tar[PID_TYPE_SPEED] < 0.0f) ? 1.0f : -1.0f;
     float error = dir * (cos * p->e_alpha_lpf + sin * p->e_beta_lpf);
     p->i_part += p->ki * error;
     p->we = p->kp * error + p->i_part;
@@ -76,10 +78,10 @@ static void smo_calc(void *priv, ObserverIo_t *io)
     int32_t delta = (int32_t)(p->we / FOC_FREQ_HZ * 65536.0f / FLOAT_2PI);
     p->angle = (uint16_t)(p->angle + delta);
 
-    float speed = p->we_lpf * 60.0f / (FLOAT_2PI * (float)io->polePairs);
+    float speed = p->we_lpf * 60.0f / (FLOAT_2PI * (float)pFOC->polePairs);
 
-    io->id_fb = io->id;
-    io->iq_fb = io->iq;
+    io->id_fb = pFOC->id;
+    io->iq_fb = pFOC->iq;
     io->id_ref = 0.0f;
     io->ud_inject = 0.0f;
     io->iq_ref = 0.0f;
@@ -92,16 +94,15 @@ static void smo_calc(void *priv, ObserverIo_t *io)
 
     if(!p->closed_loop)
     {
-        if(fabsf(io->target_speed) < SMO_OPEN_LOOP_MIN_TARGET)
+        if(fabsf(pFOC->tar[PID_TYPE_SPEED]) < SMO_OPEN_LOOP_MIN_TARGET)
         {
-            io->speed = 0.0f;
-            io->out_eangle = io->eangle;
+            pFOC->speed = 0.0f;
             io->closed_loop = 0;
             return;
         }
 
-        uint16_t eangle = io->eangle;
-        if(io->target_speed < 0.0f)
+        uint16_t eangle = pFOC->EAngle;
+        if(pFOC->tar[PID_TYPE_SPEED] < 0.0f)
         {
             eangle -= SMO_OPEN_LOOP_STEP;
         }
@@ -110,10 +111,10 @@ static void smo_calc(void *priv, ObserverIo_t *io)
             eangle += SMO_OPEN_LOOP_STEP;
         }
 
-        io->out_eangle = eangle;
-        io->speed = speed;
+        pFOC->EAngle = eangle;
+        pFOC->speed = speed;
         io->closed_loop = 0;
-        io->iq_ref = (io->target_speed < 0.0f) ? -SMO_OPEN_LOOP_CURRENT : SMO_OPEN_LOOP_CURRENT;
+        io->iq_ref = (pFOC->tar[PID_TYPE_SPEED] < 0.0f) ? -SMO_OPEN_LOOP_CURRENT : SMO_OPEN_LOOP_CURRENT;
 
         int16_t angle_err = (int16_t)(eangle - p->angle);
         if((fabsf((float)angle_err) < (float)SMO_ANGLE_ERR_LIMIT)
@@ -130,15 +131,15 @@ static void smo_calc(void *priv, ObserverIo_t *io)
         {
             p->closed_loop = 1;
             p->check_cnt = 0;
-            io->out_eangle = p->angle;
+            pFOC->EAngle = p->angle;
             io->closed_loop = 1;
             io->iq_ref = 0.0f;
         }
     }
     else
     {
-        io->out_eangle = p->angle;
-        io->speed = speed;
+        pFOC->EAngle = p->angle;
+        pFOC->speed = speed;
         io->closed_loop = 1;
     }
 }
