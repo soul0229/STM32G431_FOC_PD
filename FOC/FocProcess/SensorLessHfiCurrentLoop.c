@@ -1,68 +1,60 @@
 #include "FocCommon.h"
+#include "ObserverLocal.h"
+
+static const ObserverParam_t hfi_observer_param = { .type = OBSERVER_TYPE_HFI };
+
+static bool FocTypeInit(void *this)
+{
+    FOC_t *pFOC = (FOC_t *)this;
+    const ObserverParam_t *pParam = (const ObserverParam_t *)pFOC->FocOpts.priv;
+    const ObserverOpts_t *pObserver = Observer_find(pParam->type);
+
+    if(pObserver == NULL)
+    {
+        return false;
+    }
+
+    void *observer = pObserver->create();
+    if(observer == NULL)
+    {
+        return false;
+    }
+    return Observer_register(pFOC, pObserver, observer);
+}
 
 static void sensorless_hfi_current_loop(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
     RsSamp_t *pRsSamp   = pFOC->pRsSamp;
     PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
-    Hfi_t *hfi          = &pFOC->hfi;
-    Pll_t *hpll         = &pFOC->hpll;
 
     pFOC->ia = pRsSamp->currect[RESISTOR_U];
     pFOC->ib = pRsSamp->currect[RESISTOR_V];
     pFOC->ic = pRsSamp->currect[RESISTOR_W];
-
     pFOC->ClarkeTransform(pFOC);
     pFOC->ParkTransform(pFOC);
     pFOC->id = pFOC->id * pRsSamp->toAmpere;
     pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
 
-    hfi->id = pFOC->id;
-    hfi->iq = pFOC->iq;
-    hfi->i_alpha = pFOC->iAlpha * pRsSamp->toAmpere;
-    hfi->i_beta  = pFOC->iBeta  * pRsSamp->toAmpere;
-    Hfi_Calc(hfi);
+    ObserverIo_t io;
+    Observer_GetIo(pFOC, &io);
+    Observer_calc(pFOC, &io);
 
-    if(hfi->nsd_flag == 0)
-    {
-        pFOC->tar[PID_TYPE_ID] = hfi->id_ref;
-    }
-    else
-    {
-        pFOC->tar[PID_TYPE_ID] = 0.0f;
-    }
+    pFOC->EAngle = io.out_eangle;
+    pFOC->speed = io.speed;
+    pFOC->tar[PID_TYPE_ID] = io.id_ref;
 
-    if(hfi->nsd_out == 1)
-    {
-        hfi->nsd_out = 0;
-        hpll->angle += 32768;
-    }
-
-    hpll->ain = hfi->i_beta_out;
-    hpll->bin = -hfi->i_alpha_out;
-    hpll->dir = 1;
-    Pll_Calc(hpll);
-
-    pFOC->EAngle = hpll->angle;
-    pFOC->speed = hpll->we_lpf * 60.0f / (FLOAT_2PI * pFOC->polePairs);
-
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_ID, hfi->id_base);
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_IQ, hfi->iq_base);
-    pFOC->id = hfi->id_base;
-    pFOC->iq = hfi->iq_base;
-
-    if(hfi->dir == 1)
-    {
-        pPidCtrl->pid[PID_TYPE_ID].out += hfi->uin;
-    }
-    else
-    {
-        pPidCtrl->pid[PID_TYPE_ID].out -= hfi->uin;
-    }
+    pPidCtrl->calc[PID_TYPE_ID](pPidCtrl, PID_TYPE_ID, io.id_fb);
+    pPidCtrl->calc[PID_TYPE_IQ](pPidCtrl, PID_TYPE_IQ, io.iq_fb);
+    pFOC->id = io.id_fb;
+    pFOC->iq = io.iq_fb;
+    pPidCtrl->pid[PID_TYPE_ID].out += io.ud_inject;
 }
 
 FOC_FUNC(sensorless_hfi_current_loop) =
 {
-    .type       = FOC_TYPE_SENLESS_HFI_CURRENT,
-    .process    = sensorless_hfi_current_loop,
+    .type           = FOC_TYPE_SENLESS_HFI_CURRENT,
+    .process        = sensorless_hfi_current_loop,
+    .init           = FocTypeInit,
+    .priv           = (void *)&hfi_observer_param,
 };

@@ -239,7 +239,10 @@ const PidCtrl_t pidCtrlDefault =
 {
 	.init 					= PID_init,
 	.reset 					= PID_reset,
-	.calc 					= PID_calc,
+	.calc[PID_TYPE_ID] 		= PID_calc,
+	.calc[PID_TYPE_IQ] 		= PID_calc,
+	.calc[PID_TYPE_SPEED] 	= PID_calc,
+	.calc[PID_TYPE_POS] 	= PID_calc,
 	.pid[PID_TYPE_ID] 		= my_hall_motor[PID_TYPE_ID],
 	.pid[PID_TYPE_IQ] 		= my_hall_motor[PID_TYPE_IQ],
 	.pid[PID_TYPE_SPEED] 	= my_hall_motor[PID_TYPE_SPEED],

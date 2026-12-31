@@ -28,7 +28,7 @@ typedef struct
 {
     bool (*init)(void *this);
     void (*reset)(void *this);
-    void (*calc)(void *this, PID_type_t type, float feedback);
+    void (*calc[PID_TYPE_NUM])(void *this, PID_type_t type, float feedback);
     pid_t pid[PID_TYPE_NUM];
     void *priv_data;
     void *parent;

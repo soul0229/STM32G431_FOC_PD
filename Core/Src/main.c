@@ -209,11 +209,11 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
   }
   else if(GPIO_Pin == KEY0_Pin)
   {
-    if(pFOC->type == FOC_TYPE_SENUSE_POS)
+    if(pFOC->FocOpts.type == FOC_TYPE_SENUSE_POS)
     {
       pFOC->tar[PID_TYPE_POS] -= 6554.0f;
     }
-    else if(pFOC->type == FOC_TYPE_SENUSE_SPEED)
+    else if(pFOC->FocOpts.type == FOC_TYPE_SENUSE_SPEED)
     {
       pFOC->tar[PID_TYPE_SPEED] -= 100.0f;
     }
@@ -228,11 +228,11 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 	}
   else if(GPIO_Pin == KEY2_Pin)
   {
-    if(pFOC->type == FOC_TYPE_SENUSE_POS)
+    if(pFOC->FocOpts.type == FOC_TYPE_SENUSE_POS)
     {
       pFOC->tar[PID_TYPE_POS] += 6554.0f;
     }
-    else if(pFOC->type == FOC_TYPE_SENUSE_SPEED)
+    else if(pFOC->FocOpts.type == FOC_TYPE_SENUSE_SPEED)
     {
       pFOC->tar[PID_TYPE_SPEED] += 100.0f;
     }

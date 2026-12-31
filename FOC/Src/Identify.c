@@ -1,4 +1,5 @@
 #include "FocCommon.h"
+#include "Identify.h"
 #include <math.h>
 
 #define IDENTIFY_VOLTAGE_STEP       (0.0001f)
@@ -6,28 +7,28 @@
 #define IDENTIFY_SAMPLE_CNT         (100u)
 #define IDENTIFY_LS_REPEAT          (100u)
 
-static void identify_finish(FOC_t *pFOC)
-{
-    Identify_t *p = &pFOC->identify;
+static Identify_t identify;
 
-    pFOC->smo.rs = p->rs;
-    pFOC->smo.ld = p->ld;
+static void identify_finish(void)
+{
+    Identify_t *p = &identify;
+
     p->state = IDENTIFY_DONE;
     p->end_flag = 1;
     p->ud = 0.0f;
     p->flag = 0;
 }
 
-void Identify_init(FOC_t *pFOC)
+static void identify_init(void)
 {
-    memset(&pFOC->identify, 0x00, sizeof(Identify_t));
-    pFOC->identify.state = IDENTIFY_RESISTANCE;
-    pFOC->identify.cur_max = IDENTIFY_CUR_MAX_DEFAULT;
+    memset(&identify, 0x00, sizeof(Identify_t));
+    identify.state = IDENTIFY_RESISTANCE;
+    identify.cur_max = IDENTIFY_CUR_MAX_DEFAULT;
 }
 
-void Identify_Calc(FOC_t *pFOC)
+static void identify_calc(FOC_t *pFOC)
 {
-    Identify_t *p = &pFOC->identify;
+    Identify_t *p = &identify;
     PidCtrl_t *pPidCtrl = pFOC->pPidCtrl;
     RsSamp_t *pRsSamp = pFOC->pRsSamp;
     Sensor_t *pSensor = pFOC->pSensor;
@@ -134,7 +135,7 @@ void Identify_Calc(FOC_t *pFOC)
                     }
                     else
                     {
-                        identify_finish(pFOC);
+                        identify_finish();
                     }
                 }
             }
@@ -179,7 +180,7 @@ void Identify_Calc(FOC_t *pFOC)
                     {
                         pSensor->param->setCount(pSensor, 0);
                     }
-                    identify_finish(pFOC);
+                    identify_finish();
                 }
             }
         }
@@ -190,3 +191,18 @@ void Identify_Calc(FOC_t *pFOC)
     pPidCtrl->pid[PID_TYPE_ID].out = 0.0f;
     pFOC->EAngle = 0;
 }
+
+static void identify_process(void *this)
+{
+    if(identify.cur_max == 0.0f)
+    {
+        identify_init();
+    }
+    identify_calc((FOC_t *)this);
+}
+
+FOC_FUNC(identify) =
+{
+    .type       = FOC_TYPE_IDENTIFY,
+    .process    = identify_process,
+};

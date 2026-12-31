@@ -36,8 +36,7 @@ bool PID_register(FOC_t *pFOC, const PidCtrl_t *pPidCtrl);
 bool PID_unregister(FOC_t *pFOC);
 
 bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type);
-void Observer_init(FOC_t *pFOC);
-void Identify_init(FOC_t *pFOC);
-void Identify_Calc(FOC_t *pFOC);
+bool Observer_register(FOC_t *pFOC, const ObserverOpts_t *opts, void *priv);
+void Observer_unregister(FOC_t *pFOC);
 
 #endif

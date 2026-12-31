@@ -8,8 +8,10 @@ endif()
 set(FOC_SOURCES
     Motor_port_template_G431.c
     Src/FOC.c
-    Src/Observer.c
-    Src/Identify.c
+    FocProcess/Observer/Observer.c
+    FocProcess/Observer/SmoObserver.c
+    FocProcess/Observer/HfiObserver.c
+    FocProcess/Observer/HybridObserver.c
     FocProcess/SensorUseOpen.c
     FocProcess/SensorUseCurrentLoop.c
     FocProcess/SensorUseSpeedLoop.c
@@ -20,7 +22,7 @@ set(FOC_SOURCES
     FocProcess/SensorLessHfiSpeedLoop.c
     FocProcess/SensorLessSmoSpeedLoop.c
     FocProcess/SensorLessHfiSmoSpeedLoop.c
-    FocProcess/Identify.c
+    Src/Identify.c
     Src/RsSamp.c
     Src/Sensor.c
     Src/SinCosTab.c
@@ -39,6 +41,7 @@ target_include_directories(FOC
         "${CMAKE_CURRENT_LIST_DIR}"
         "${CMAKE_CURRENT_LIST_DIR}/Inc"
         "${CMAKE_CURRENT_LIST_DIR}/Sensor"
+        "${CMAKE_CURRENT_LIST_DIR}/FocProcess/Observer"
 )
 
 target_compile_features(FOC PUBLIC c_std_11)

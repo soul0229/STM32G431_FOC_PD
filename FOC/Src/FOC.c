@@ -88,7 +88,7 @@ static void FocProcess(void *this)
         return;
     }
 
-    pFOC->FocType(pFOC);
+    pFOC->FocOpts.process(pFOC);
     pFOC->ParkAntiTransform(pFOC);
     
     if(pSvpwm)
@@ -114,8 +114,7 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
         return false;
     }
 
-    Observer_init(pFOC);
-    Identify_init(pFOC);
+    pFOC->polePairs = pFOC->pSensor ? pFOC->pSensor->param->polePairs : FOC_DEFAULT_POLE_PAIRS;
 
     if(pFOC->sin_cos_65536 == NULL)
     {
@@ -160,8 +159,15 @@ bool FOC_init(FOC_t *pFOC, cb_t *cb, Foc_type_t type)
     pFOC->ParkTransform     = ParkTransform;
     pFOC->ParkAntiTransform = ParkAntiTransform;
     pFOC->callback          = CallBack;
-    pFOC->FocType           = pOpts->process;
-    pFOC->type              = type;
+    pFOC->FocOpts           = *pOpts;
+
+    if(pFOC->FocOpts.init)
+    {
+        if(!pFOC->FocOpts.init(pFOC))
+        {
+            return false;
+        }
+    }
 
     if(cb)
     {

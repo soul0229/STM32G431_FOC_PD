@@ -1,5 +1,14 @@
 #include "FocCommon.h"
 
+typedef struct
+{
+    float       position;      /* accumulated mechanical position, 65536 = one revolution */
+    uint16_t    last_eangle;
+    uint8_t     init;
+} PosLoop_t;
+
+static PosLoop_t pos_loop;
+
 static void sensor_use_pos_loop(void *this)
 {
     FOC_t *pFOC = (FOC_t *)this;
@@ -12,25 +21,25 @@ static void sensor_use_pos_loop(void *this)
         return;
     }
 
-    if(!pFOC->pos_init)
+    if(!pos_loop.init)
     {
-        pFOC->lastEAngle = pFOC->EAngle;
-        pFOC->position = 0.0f;
-        pFOC->pos_init = 1;
+        pos_loop.last_eangle = pFOC->EAngle;
+        pos_loop.position = 0.0f;
+        pos_loop.init = 1;
     }
     else
     {
-        int16_t delta = (int16_t)(pFOC->EAngle - pFOC->lastEAngle);
-        pFOC->lastEAngle = pFOC->EAngle;
-        pFOC->position += (float)delta / (float)pFOC->polePairs;
+        int16_t delta = (int16_t)(pFOC->EAngle - pos_loop.last_eangle);
+        pos_loop.last_eangle = pFOC->EAngle;
+        pos_loop.position += (float)delta / (float)pFOC->polePairs;
     }
 
     /* position loop output is the speed target of the speed loop */
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_POS, pFOC->position);
+    pPidCtrl->calc[PID_TYPE_POS](pPidCtrl, PID_TYPE_POS, pos_loop.position);
     pFOC->tar[PID_TYPE_SPEED] = pPidCtrl->pid[PID_TYPE_POS].out;
 
     /* speed loop output is the Iq target of the inner current loop */
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_SPEED, pFOC->speed);
+    pPidCtrl->calc[PID_TYPE_SPEED](pPidCtrl, PID_TYPE_SPEED, pFOC->speed);
     pFOC->tar[PID_TYPE_IQ] = pPidCtrl->pid[PID_TYPE_SPEED].out;
     pFOC->tar[PID_TYPE_ID] = 0.0f;
 
@@ -44,8 +53,8 @@ static void sensor_use_pos_loop(void *this)
     pFOC->id = pFOC->id * pRsSamp->toAmpere;
     pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
 
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_ID, pFOC->id);
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_IQ, pFOC->iq);
+    pPidCtrl->calc[PID_TYPE_ID](pPidCtrl, PID_TYPE_ID, pFOC->id);
+    pPidCtrl->calc[PID_TYPE_IQ](pPidCtrl, PID_TYPE_IQ, pFOC->iq);
 }
 
 FOC_FUNC(sensor_use_pos_loop) =

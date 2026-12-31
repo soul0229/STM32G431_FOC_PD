@@ -10,7 +10,7 @@ static bool SvpwmInit(void *this)
     pSvpwm->ts = pPWM->cycle * 0.95f;
     pSvpwm->tk = FLOAT_SQRT3 * pSvpwm->ts / pPWM->udc;
     memset(pSvpwm->phasePWM, 0x00, sizeof(pSvpwm->phasePWM));
-    pSvpwm->phasePWM[PHASE_INT] = (pSvpwm->ts + pPWM->cycle) / 2;
+    pSvpwm->phasePWM[PHASE_INT] = pPWM->cycle;
 	pPWM->setPWM(pPWM->priv, pSvpwm->phasePWM);
 	pPWM->enable(pPWM->priv, false);
 

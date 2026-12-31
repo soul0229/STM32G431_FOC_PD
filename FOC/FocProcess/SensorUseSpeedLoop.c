@@ -13,7 +13,7 @@ static void sensor_use_speed_loop(void *this)
     }
 
     /* speed loop output is the Iq target of the inner current loop */
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_SPEED, pFOC->speed);
+    pPidCtrl->calc[PID_TYPE_SPEED](pPidCtrl, PID_TYPE_SPEED, pFOC->speed);
     pFOC->tar[PID_TYPE_IQ] = pPidCtrl->pid[PID_TYPE_SPEED].out;
 
     pFOC->ia = pRsSamp->currect[RESISTOR_U];
@@ -26,8 +26,8 @@ static void sensor_use_speed_loop(void *this)
     pFOC->id = pFOC->id * pRsSamp->toAmpere;
     pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
 
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_ID, pFOC->id);
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_IQ, pFOC->iq);
+    pPidCtrl->calc[PID_TYPE_ID](pPidCtrl, PID_TYPE_ID, pFOC->id);
+    pPidCtrl->calc[PID_TYPE_IQ](pPidCtrl, PID_TYPE_IQ, pFOC->iq);
 }
 
 FOC_FUNC(sensor_use_speed_loop) =

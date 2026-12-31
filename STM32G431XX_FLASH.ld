@@ -122,6 +122,16 @@ SECTIONS
     __foc_end = .;
   } >FLASH
 
+  /* Observer const descriptor table: count = (__observer_end - __observer_start) / sizeof(ObserverOpts_t) */
+  .observer :
+  {
+    . = ALIGN(4);
+    __observer_start = .;
+    KEEP(*(.observer))
+    . = ALIGN(4);
+    __observer_end = .;
+  } >FLASH
+
   .ARM.extab (READONLY) : /* The "READONLY" keyword is only supported in GCC11 and later, remove it if using GCC10 or earlier. */
   {
     . = ALIGN(4);

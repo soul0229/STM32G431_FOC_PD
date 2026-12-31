@@ -18,8 +18,8 @@ static void sensor_less_current_force(void *this)
     pFOC->id = pFOC->id * pRsSamp->toAmpere;
     pFOC->iq = pFOC->iq * pRsSamp->toAmpere;
 
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_ID, pFOC->id);
-    pPidCtrl->calc(pPidCtrl, PID_TYPE_IQ, pFOC->iq);
+    pPidCtrl->calc[PID_TYPE_ID](pPidCtrl, PID_TYPE_ID, pFOC->id);
+    pPidCtrl->calc[PID_TYPE_IQ](pPidCtrl, PID_TYPE_IQ, pFOC->iq);
 }
 
 FOC_FUNC(sensor_less_current_force) =
